@@ -61,6 +61,122 @@ func TestCheckHealthShouldFailForANotExistingFile(t *testing.T) {
 	}
 }
 
+func TestCheckHealthShouldFailForANotExistingFileWithoutPathPrefix(t *testing.T) {
+	dir, _ := os.MkdirTemp("", "test-check-db")
+	defer func() { _ = os.RemoveAll(dir) }()
+	notExistingDbPath := filepath.Join(dir, "my.db")
+
+	ds := sqliteDatasource{pluginConfig{Path: notExistingDbPath, PathPrefix: ""}}
+	result, err := ds.CheckHealth(ctx, nil)
+	if err != nil {
+		t.Errorf("Unexpected error - %s", err)
+	}
+
+	if result.Status != backend.HealthStatusError {
+		t.Errorf("Expected HealthStatusError, but got - %s", result.Status)
+	}
+	if !strings.Contains(result.Message, "no file exists at the file path") {
+		t.Errorf("Unexpected error message: %s", result.Message)
+	}
+
+	_, err = os.Stat(notExistingDbPath)
+	if !os.IsNotExist(err) {
+		t.Errorf("File was created during check")
+	}
+}
+
+func TestCheckHealthShouldPassForAPathWithURICharactersWithoutPathPrefix(t *testing.T) {
+	dir, _ := os.MkdirTemp("", "test-check-db")
+	defer func() { _ = os.RemoveAll(dir) }()
+	dbPath := filepath.Join(dir, "my%20#.db")
+
+	db, _ := sql.Open("sqlite", dbPath)
+	_, _ = db.Exec("CREATE TABLE test(id int);")
+	_ = db.Close()
+	if _, err := os.Stat(dbPath); err != nil {
+		t.Fatalf("Test database was not created: %s", err)
+	}
+
+	ds := sqliteDatasource{pluginConfig{Path: dbPath, PathPrefix: ""}}
+	result, err := ds.CheckHealth(ctx, nil)
+	if err != nil {
+		t.Errorf("Unexpected error - %s", err)
+	}
+
+	if result.Status != backend.HealthStatusOk {
+		t.Errorf("Expected HealthStatusOk, but got - %s: %s", result.Status, result.Message)
+	}
+}
+
+func TestCheckHealthShouldFailForANotExistingFileWithURICharactersWithoutPathPrefix(t *testing.T) {
+	dir, _ := os.MkdirTemp("", "test-check-db")
+	defer func() { _ = os.RemoveAll(dir) }()
+
+	ds := sqliteDatasource{pluginConfig{Path: filepath.Join(dir, "my%20#.db"), PathPrefix: ""}}
+	result, err := ds.CheckHealth(ctx, nil)
+	if err != nil {
+		t.Errorf("Unexpected error - %s", err)
+	}
+
+	if result.Status != backend.HealthStatusError {
+		t.Errorf("Expected HealthStatusError, but got - %s", result.Status)
+	}
+	if !strings.Contains(result.Message, "no file exists at the file path") {
+		t.Errorf("Unexpected error message: %s", result.Message)
+	}
+
+	entries, _ := os.ReadDir(dir)
+	if len(entries) != 0 {
+		t.Errorf("Files were created during check: %v", entries)
+	}
+}
+
+func TestCheckHealthShouldPassForAnEncodedURIPath(t *testing.T) {
+	dir, _ := os.MkdirTemp("", "test-check-db")
+	defer func() { _ = os.RemoveAll(dir) }()
+
+	db, _ := sql.Open("sqlite", filepath.Join(dir, "my db.db"))
+	_, _ = db.Exec("CREATE TABLE test(id int);")
+	_ = db.Close()
+
+	ds := sqliteDatasource{pluginConfig{Path: filepath.Join(dir, "my%20db.db"), PathPrefix: "file:"}}
+	result, err := ds.CheckHealth(ctx, nil)
+	if err != nil {
+		t.Errorf("Unexpected error - %s", err)
+	}
+
+	if result.Status != backend.HealthStatusOk {
+		t.Errorf("Expected HealthStatusOk, but got - %s: %s", result.Status, result.Message)
+	}
+}
+
+func TestCheckHealthShouldFailForANotExistingFileWithURIFragmentOrQuery(t *testing.T) {
+	for _, path := range []string{"my.db#fragment", "my.db?mode=rwc"} {
+		t.Run(path, func(t *testing.T) {
+			dir, _ := os.MkdirTemp("", "test-check-db")
+			defer func() { _ = os.RemoveAll(dir) }()
+
+			ds := sqliteDatasource{pluginConfig{Path: filepath.Join(dir, path), PathPrefix: "file:"}}
+			result, err := ds.CheckHealth(ctx, nil)
+			if err != nil {
+				t.Errorf("Unexpected error - %s", err)
+			}
+
+			if result.Status != backend.HealthStatusError {
+				t.Errorf("Expected HealthStatusError, but got - %s", result.Status)
+			}
+			if !strings.Contains(result.Message, "no file exists at the file path") {
+				t.Errorf("Unexpected error message: %s", result.Message)
+			}
+
+			entries, _ := os.ReadDir(dir)
+			if len(entries) != 0 {
+				t.Errorf("Files were created during check: %v", entries)
+			}
+		})
+	}
+}
+
 func TestCheckHealthShouldFailForAFolder(t *testing.T) {
 	dir, _ := os.MkdirTemp("", "test-check-db")
 	defer func() { _ = os.RemoveAll(dir) }()
@@ -75,7 +191,7 @@ func TestCheckHealthShouldFailForAFolder(t *testing.T) {
 		t.Errorf("Expected HealthStatusError, but got - %s", result.Status)
 	}
 
-	if !strings.Contains(result.Message, "the provided path is a directory instead of a file") {
+	if !strings.Contains(result.Message, "it may be a directory") {
 		t.Errorf("Unexpected error message: %s", result.Message)
 	}
 }
