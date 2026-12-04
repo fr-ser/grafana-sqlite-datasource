@@ -1,0 +1,38 @@
+name: End-to-end test setup
+description: Logs in to Docker Hub (rate limits of the image pulls), installs the npm dependencies and the Playwright browser.
+inputs:
+  dockerhub-username:
+    description: Docker Hub user
+    required: true
+  dockerhub-token:
+    description: Docker Hub access token
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Login to DockerHub
+      uses: docker/login-action@v4
+      with:
+        username: ${{ inputs.dockerhub-username }}
+        password: ${{ inputs.dockerhub-token }}
+    - name: Node.js and node_modules
+      uses: ./.github/actions/node-modules
+    - name: Get the Playwright version
+      id: playwright
+      shell: bash
+      run: echo "version=$(npx playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+    # all jobs of the matrix miss the cache after a Playwright update, the first one to finish saves it
+    - name: Cache the Playwright browser
+      id: playwright-cache
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
+    - name: Install the Playwright browser
+      if: steps.playwright-cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: npx playwright install --with-deps chromium
+    - name: Install the system dependencies of the Playwright browser
+      if: steps.playwright-cache.outputs.cache-hit == 'true'
+      shell: bash
+      run: npx playwright install-deps chromium

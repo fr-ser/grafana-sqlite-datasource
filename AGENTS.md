@@ -14,7 +14,8 @@ All common tasks are managed via `make`. Run `make help` for a full list.
 
 ```sh
 make install            # installs both Go and JS dependencies
-make install-go-dependencies   # Go deps + golangci-lint
+make install-go-dependencies   # Go deps + tools (mage, gotestsum) + golangci-lint
+make install-go-build-dependencies   # Go deps + tools, without golangci-lint (CI build jobs)
 make install-js-dependencies   # npm install
 ```
 
@@ -25,7 +26,7 @@ make build              # frontend + backend (local arch + docker/linux)
 make build-frontend     # webpack production build → dist/
 make build-backend-local   # go build for current OS/arch → dist/
 make build-backend-docker  # go build for linux (current arch) → dist/
-make build-backend-all     # mage: all supported platforms including freebsd, arm
+make build-backend-all     # mage: all supported platforms including freebsd, linux/arm (ARMv6), in parallel
 make build-frontend-watch  # webpack --watch (dev mode)
 ```
 
@@ -81,6 +82,7 @@ All logic lives in `pkg/plugin/`:
 - **`sqlite_datasource.go`** — implements `backend.QueryDataHandler` and `backend.CheckHealthHandler`. `NewDataSource` reads datasource settings (path, pathPrefix, pathOptions, attachLimit) and appends `_pragma=query_only(1)` by default unless `GF_PLUGIN_UNSAFE_DISABLE_QUERY_ONLY_PATH_OPTION=true`.
 
 - **`query.go`** — core query pipeline:
+
   1. `query()` — entry point per DataQuery: path-block check → variable replacement → macro expansion → `fetchData` → gap filling → build Grafana `data.Frame`
   2. `fetchData()` — opens DB as `{PathPrefix}{Path}?{PathOptions}`, sets `SQLITE_LIMIT_ATTACHED`, runs query, maps column types
   3. Column type mapping: declared DB type (INTEGER/REAL/etc.) → runtime value type inference for `UNKNOWN` columns. Columns listed in `timeColumns` are overridden to `"TIME"`.
@@ -123,18 +125,32 @@ Security-sensitive env vars (set via `grafana.ini` `[plugin.frser-sqlite-datasou
 ### Build system
 
 - **Makefile** — primary task runner; detects OS/arch for binary naming.
-- **Magefile.go** — used by `build-backend-all` via `mage`; calls the Grafana SDK's `BuildAll` then adds freebsd/amd64 and linux/arm (ARMv6) builds.
+- **Magefile.go** — used by `build-backend-all` via `mage`; runs the Grafana SDK's `BuildAll` and a `freeBSD` target in parallel. A before-build callback sets `GOARM=6` for the SDK's linux/arm build (Raspberry Pi Zero/1). Single platforms: `mage build:linux`, `mage freeBSD`, ... (`mage -l`).
 - **Webpack** config is in `.config/webpack/webpack.config.ts` (Grafana plugin scaffold).
 
 ### CI (`.github/workflows/branches.yml`)
 
-On branch pushes: backend tests + lint, frontend tests + lint + typecheck, multi-arch backend build, and frontend build, plugin packaging (signed when the `GRAFANA_API_KEY` secret is available) and Playwright E2E tests (one job per Grafana version in `E2E_GRAFANA_VERSIONS`, read via `make print-e2e-grafana-versions`; they share the cached `node_modules` and the packaged plugin, and a signed plugin is tested in Grafana production mode; the `test-e2e` job sums up all versions, as the branch protection of `main` requires the checks `test-backend`, `test-frontend`, `verify-release` and `test-e2e`), except for `chore(release): ` commits on `main`.
-On `main` only: `semantic-release` for automated versioning and tagging, also skipped for release commits.
+On branch pushes: backend tests + lint, frontend tests + lint + typecheck, multi-arch backend build (one job per platform, i.e. mage target, merged by `package-plugin`) and frontend build, plugin packaging (signed when the `GRAFANA_API_KEY` secret is available) and Playwright E2E tests (one job per Grafana version in `E2E_GRAFANA_VERSIONS`, read via `make print-e2e-grafana-versions`; they share the cached `node_modules` and the packaged plugin, and a signed plugin is tested in Grafana production mode; the `test-e2e` job sums up all versions, as the branch protection of `main` requires the checks `test-backend`, `test-frontend`, `verify-release` and `test-e2e`), except for `chore(release): ` commits on `main`.
+The release-commit condition is the YAML anchor `*not-a-release-commit`; jobs that `need` a skipped job are skipped as well.
+A new push to a branch cancels the running workflow of that branch (`concurrency`); on `main` the runs are queued instead.
+On `main` only: `semantic-release` for automated versioning and tagging, also skipped for release commits. `semantic-release` and its plugins are pinned devDependencies (`npx semantic-release`), so the release runs with the locked versions and the Node version of `.tool-versions`.
+
+The release workflow (`.github/workflows/tags.yml`, on `v*` tags pushed by `semantic-release`) builds and signs the plugin, runs the E2E tests against the release package (Grafana production mode) and creates the GitHub release.
+
+Shared steps are composite actions in `.github/actions/`: `node-modules` (Node.js from `.tool-versions` + `node_modules` from the cache, `npm ci` on a cache miss; one job per workflow saves the cache) and `e2e-setup` (Docker Hub login, `node-modules`, cached Playwright browser). The workflows have read-only `permissions` by default; grant more per job.
 
 **Important:** Keep runtime versions in sync across all files that pin them:
 
-- **Go** — `go.mod` (`go` directive), `.tool-versions` (`golang`), `branches.yml` + `tags.yml` (`go-version:`).
-- **Node** — `.tool-versions` (`nodejs`), `package.json` (`engines.node`), `branches.yml` + `tags.yml` (`node-version: 22.22.x`).
-- **Shared action versions** — `actions/checkout`, `actions/setup-go`, `actions/setup-node`, `actions/upload-artifact`, `actions/download-artifact`, `docker/login-action` should be on the same version in both workflow files.
+- **Go** — `go.mod` (`go` directive) and `.tool-versions` (`golang`). The workflows read `go.mod` (`go-version-file`).
+- **Node** — `.tool-versions` (`nodejs`) and `package.json` (`engines.node`). The workflows and composite actions read `.tool-versions` (`node-version-file`).
+- **Shared action versions** — `actions/checkout`, `actions/setup-go`, `actions/setup-node`, `actions/cache`, `actions/upload-artifact`, `actions/download-artifact`, `docker/login-action` should be on the same version in all workflow files and composite actions.
 
 When bumping any of these, grep all of the above files and update every occurrence together.
+
+## Git
+
+### Branch names
+
+Use branch names that describe the change, e.g. `ci/pin-semantic-release`, `fix/gap-filling-null-values` or `feat/attach-limit-setting`: `<type>/<short-kebab-case-summary>`, with the type from the conventional commits used for the commit messages (`feat`, `fix`, `ci`, `test`, `docs`, `chore`, ...).
+
+This applies in cloud / remote sessions too: do not keep a generated branch name (e.g. `claude/...` or `ccr-...` followed by a random id). Create a branch with a meaningful name before the first commit and push to that one.

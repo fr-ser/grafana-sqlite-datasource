@@ -69,35 +69,96 @@ This is guarded by two checks:
 When raising the minimum Grafana version, update `grafanaDependency`, the `compat/` package versions and
 `E2E_GRAFANA_VERSIONS` together.
 
-### Quick e2e tests with Selenium
+### End-to-end tests with Playwright
 
-First start the docker environment with `make selenium-test`. This will also run the tests.
-Regardless of the tests passing the environment will stay up and running.
+The end-to-end tests in `e2e/` use [Playwright](https://playwright.dev/) (Chromium) against Grafana running in
+docker compose with the provisioned data sources and dashboards of `grafana_config/`
+(configuration in `playwright.config.ts`).
+Playwright runs on the host, so it works on ARM machines (e.g. Apple Silicon) as well.
 
-Now you can connect to the dockerized browser via a `VNC` client/viewer.
+Install the browser once (after `make install`):
 
-The VNC password is `secret`.
+```sh
+npx playwright install chromium
+```
 
-**Note - Macos M1/AMD support:** The selenium image does not support arm architectures yet.
+Run the tests:
 
-In order to run the tests on an ARM architecture please change the docker image of selenium by using this environment variable:
-`SELENIUM_IMAGE=seleniarm/standalone-chromium:112.0`.
+```sh
+# build the backend (for docker) and the frontend, then test against all E2E_GRAFANA_VERSIONS
+make test-e2e
+# without rebuilding, e.g. after `make build`
+make test-e2e-no-build
+# a single Grafana version
+make test-e2e-no-build E2E_GRAFANA_VERSIONS=latest
+```
 
-You can find more information here: <https://github.com/SeleniumHQ/docker-selenium#experimental-mult-arch-aarch64armhfamd64-images>
+`scripts/test-e2e.sh` starts one docker compose project per Grafana version (ports 3000, 3001, ...), runs the tests,
+prints the Grafana logs of failed versions and tears the containers down again.
 
-#### VNC Viewer
+While writing or debugging a test, run Playwright directly against a running Grafana (`make start`,
+the Grafana version can be set with `GRAFANA_VERSION`, e.g. `GRAFANA_VERSION=latest make start`):
 
-On linux distributions you can use remmina as a VNC viewer.
+```sh
+npm run e2e                               # all tests, headless
+npm run e2e -- e2e/configure.test.ts      # a single test file
+npm run e2e:ui                            # Playwright UI mode: watch the browser, step through and re-run tests
+npx playwright test --headed --debug      # headed browser with the Playwright inspector
+GRAFANA_URL=http://localhost:3001 npm run e2e   # another Grafana instance
+```
 
-On MacOs you can use the preinstalled "screen sharing" application as a VNC viewer.
+Tips:
+
+- Selectors differ between Grafana versions. Keep the selectors of all versions in `E2E_GRAFANA_VERSIONS`,
+  e.g. with CSS selector lists or Playwright's `.or()`.
+- Screenshots of failed tests are written to `test-results/`; in CI a failed retry also records a trace
+  (`npx playwright show-trace <trace.zip>`). CI uploads `test-results/` of failed versions as the
+  `playwright-test-results-grafana-<version>` artifact.
+- `VERBOSE_TEST_OUTPUT=1` prints the page HTML when a test fails (see `logHTMLOnFailure` in `e2e/helpers.ts`).
 
 ## Release process
 
-After step 3 Github Actions should take over and create a new release.
-Steps 4 and 5 are for publishing the release to Grafana repository.
+Releases are created by GitHub Actions:
 
-1. Make sure a section in the Changelog exists with `## [Unreleased]`
-2. Push the changes and merge to the default branch
-3. Get the md5 hash of the release from the Github Action or from the release page (text file)
-4. Within the Grafana Cloud account a request for a plugin update can be started:
-   <https://grafana.com/orgs/frser/plugins>
+1. Add the changes to the `## [Unreleased]` section of the `CHANGELOG.md`
+   (the `verify-release` job checks that it exists on every branch).
+2. Merge to `main`. Once the checks on `main` pass, the `version_and_tag` job runs
+   [semantic-release](https://semantic-release.org/) (configuration in `.releaserc.json`):
+   - it determines the next version from the [conventional commits](https://www.conventionalcommits.org/)
+     since the last tag (`fix` → patch, `feat` → minor, breaking change → major, other types → no release)
+   - it renames `## [Unreleased]` in the `CHANGELOG.md` to the version and date and bumps the version in
+     `package.json` and `package-lock.json`
+   - it pushes the release commit `chore(release): <version>` to `main` and the tag `v<version>`
+3. The tag starts the release workflow (`.github/workflows/tags.yml`). It
+   - checks that the `CHANGELOG.md` has a section for the version
+   - builds the frontend and the backend for all platforms, signs and zips the plugin (`make package-and-zip`)
+   - validates the package with the Grafana plugin validator (not for pre-releases)
+   - runs the end-to-end tests against the signed package (Grafana production mode) for all `E2E_GRAFANA_VERSIONS`
+   - creates the GitHub release with the zip, its md5 hash, a build provenance attestation and release notes
+     (`release_template.md` and the `CHANGELOG.md` section of the version)
+4. Publish the release in the Grafana plugin catalog: start a plugin update in the Grafana Cloud account
+   (<https://grafana.com/orgs/frser/plugins>) with the URL of the zip and its md5 hash (`.md5` file of the
+   GitHub release).
+
+Pre-releases are not created by semantic-release. Push a tag like `v4.2.0-rc.1` manually; the release workflow
+creates a GitHub pre-release from it (the `CHANGELOG.md` needs a section for `4.2.0`).
+
+### Re-running a failed release
+
+The tag of a release exists before the release workflow runs, so semantic-release does not retry a failed release.
+
+- For a temporary failure (e.g. a Docker Hub or GitHub outage), re-run the failed jobs of the workflow run in the
+  GitHub Actions UI.
+- To run the release workflow again for an existing tag, e.g. after fixing a problem of the workflow on `main`,
+  start it manually (GitHub Actions → release → Run workflow, or with the GitHub CLI):
+
+  ```sh
+  gh workflow run tags.yml --ref main -f tag=v4.1.1
+  ```
+
+  `tag` is the existing release tag (`vX.Y.Z` or `vX.Y.Z-rc.N`), its code is built and released.
+  `--ref` selects the version of the workflow file: `main` for the current workflow, or the tag itself to run
+  the workflow as it was at the time of the tag (`--ref v4.1.1 -f tag=v4.1.1`).
+  An existing GitHub release of the tag is updated (name, release notes and files are replaced).
+
+- Changes to the plugin code need a new release (a new commit on `main`), do not move existing tags.
