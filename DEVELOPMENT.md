@@ -149,7 +149,8 @@ Releases are created by GitHub Actions:
    - it pushes the release commit `chore(release): <version>` to `main` and the tag `v<version>`
 3. The tag starts the release workflow (`.github/workflows/tags.yml`). It
    - checks that the `CHANGELOG.md` has a section for the version
-   - builds the frontend and the backend for all platforms, signs and zips the plugin (`make package-and-zip`)
+   - builds the frontend and the backend for all platforms (one job per platform), signs and zips the plugin
+     (`make package-and-zip`)
    - validates the package and the source code with the Grafana plugin validator (not for pre-releases)
    - runs the end-to-end tests against the signed package (Grafana production mode) for all `E2E_GRAFANA_VERSIONS`
    - creates the GitHub release with the zip, its md5 hash, a build provenance attestation and release notes
