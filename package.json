@@ -59,7 +59,7 @@
   "engines": {
     "node": ">=24"
   },
-  "packageManager": "npm@10.7.0",
+  "packageManager": "npm@11.21.3",
   "dependencies": {
     "@emotion/css": "11.13.5",
     "@grafana/data": "^13.3.2",
