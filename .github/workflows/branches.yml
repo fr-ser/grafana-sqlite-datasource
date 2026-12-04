@@ -4,6 +4,8 @@ on:
   push:
     branches:
       - '**'
+  # manual run (e.g. of the plugin validator, which otherwise only runs when the branch would create a release)
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -116,10 +118,14 @@ jobs:
           name: plugin
           path: ./dist/
   # the checks of Grafana's plugin review (https://github.com/grafana/plugin-validator) on the packaged plugin,
-  # so issues show up before a release is submitted to the plugin catalog
+  # so issues show up before a release is created (the release workflow validates the release package again).
+  # Only for branches that would create a release (see verify-release) and for manual runs.
   validate-plugin:
+    if: ${{ github.event_name == 'workflow_dispatch' || needs.verify-release.outputs.release != 'false' }}
     runs-on: ubuntu-latest
-    needs: package-plugin
+    needs:
+      - package-plugin
+      - verify-release
     steps:
       - uses: actions/checkout@v5
       # the validator runs in its Docker image (rate limits of the image pulls)
@@ -203,6 +209,9 @@ jobs:
   verify-release:
     if: *not-a-release-commit
     runs-on: ubuntu-latest
+    outputs:
+      # "false" when the commits would not create a release
+      release: ${{ steps.check.outputs.release }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -215,11 +224,20 @@ jobs:
         with:
           node-version-file: .tool-versions
       - name: check
+        id: check
         env:
           GITHUB_TOKEN: ${{ secrets._GITHUB_TOKEN }}
-        run: ./scripts/semantic-release.sh --dry-run --branches "${GITHUB_REF_NAME}"
+        run: |
+          ./scripts/semantic-release.sh --dry-run --branches "${GITHUB_REF_NAME}" | tee semantic-release.log
+          # only an explicit "no release" skips the release checks, any other output keeps them
+          if grep -q -F 'so no new version is released' semantic-release.log; then
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
   version_and_tag:
-    if: github.ref == 'refs/heads/main'
+    # not for manual runs: releases are only created by pushes to main
+    if: ${{ github.ref == 'refs/heads/main' && github.event_name == 'push' }}
     runs-on: ubuntu-latest
     needs:
       - verify-release

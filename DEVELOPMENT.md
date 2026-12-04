@@ -74,8 +74,10 @@ When raising the minimum Grafana version, update `grafanaDependency`, the `compa
 Grafana reviews plugins for the plugin catalog with its [plugin validator](https://github.com/grafana/plugin-validator)
 (e.g. semgrep code rules: no file system access with the `os` package, ignoring `// nosemgrep` comments;
 osv-scanner: no critical or high severity vulnerabilities in `package-lock.json`, dev dependencies included).
-The `validate-plugin` CI job runs it on every push on the packaged plugin and the source code, the release workflow
-on the release package. This is why semantic-release is not a devDependency but runs with `npx` in
+The `validate-plugin` CI job runs it on the packaged plugin and the source code when a branch would create a release
+(the semantic-release dry run of `verify-release` finds releasable commits, e.g. `fix` or `feat`). Run it for any
+branch with "Run workflow" of the `code` workflow in GitHub Actions (manual runs never create a release).
+The release workflow validates the release package again. This is why semantic-release is not a devDependency but runs with `npx` in
 `scripts/semantic-release.sh`: it depends on `npm`, which bundles a vulnerable `tar`.
 Run it locally (in Docker, with the latest validator) after building the plugin:
 
