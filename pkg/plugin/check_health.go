@@ -52,9 +52,8 @@ func checkFileExists(pathPrefix string, path string) (resultErr error) {
 		}
 	}()
 
-	// Ping opens the file and runs "select 1", which does not read the database itself.
-	// Any error fails the check: continuing would open the path with mode rwc, which creates a
-	// missing file.
+	// Ping opens the file. Any error fails the check: continuing would open the path with
+	// mode rwc, which creates a missing file.
 	err = db.Ping()
 	var sqliteErr *sqlite.Error
 	switch {
