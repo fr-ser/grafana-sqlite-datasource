@@ -209,12 +209,15 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Node.js and node_modules
-        uses: ./.github/actions/node-modules
+      # semantic-release runs with npx (scripts/semantic-release.sh), it does not need node_modules
+      - name: Use Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .tool-versions
       - name: check
         env:
           GITHUB_TOKEN: ${{ secrets._GITHUB_TOKEN }}
-        run: npx semantic-release --dry-run --branches ${GITHUB_REF_NAME}
+        run: ./scripts/semantic-release.sh --dry-run --branches "${GITHUB_REF_NAME}"
   version_and_tag:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -230,10 +233,12 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Node.js and node_modules
-        uses: ./.github/actions/node-modules
+      - name: Use Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version-file: .tool-versions
       # pushes the release commit and the tag with a personal access token, so the push triggers the release workflow
       - name: commit-and-tag
         env:
           GITHUB_TOKEN: ${{ secrets._GITHUB_TOKEN }}
-        run: npx semantic-release
+        run: ./scripts/semantic-release.sh

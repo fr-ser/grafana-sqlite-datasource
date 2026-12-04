@@ -72,8 +72,11 @@ When raising the minimum Grafana version, update `grafanaDependency`, the `compa
 ### Grafana plugin validator
 
 Grafana reviews plugins for the plugin catalog with its [plugin validator](https://github.com/grafana/plugin-validator)
-(e.g. semgrep code rules: no file system access with the `os` package, ignoring `// nosemgrep` comments).
-The `validate-plugin` CI job runs it on every push on the packaged plugin and the source code.
+(e.g. semgrep code rules: no file system access with the `os` package, ignoring `// nosemgrep` comments;
+osv-scanner: no critical or high severity vulnerabilities in `package-lock.json`, dev dependencies included).
+The `validate-plugin` CI job runs it on every push on the packaged plugin and the source code, the release workflow
+on the release package. This is why semantic-release is not a devDependency but runs with `npx` in
+`scripts/semantic-release.sh`: it depends on `npm`, which bundles a vulnerable `tar`.
 Run it locally (in Docker, with the latest validator) after building the plugin:
 
 ```sh
@@ -135,7 +138,8 @@ Releases are created by GitHub Actions:
 1. Add the changes to the `## [Unreleased]` section of the `CHANGELOG.md`
    (the `verify-release` job checks that it exists on every branch).
 2. Merge to `main`. Once the checks on `main` pass, the `version_and_tag` job runs
-   [semantic-release](https://semantic-release.org/) (configuration in `.releaserc.json`):
+   [semantic-release](https://semantic-release.org/) (configuration in `.releaserc.json`, pinned versions in
+   `scripts/semantic-release.sh`):
    - it determines the next version from the [conventional commits](https://www.conventionalcommits.org/)
      since the last tag (`fix` → patch, `feat` → minor, breaking change → major, other types → no release)
    - it renames `## [Unreleased]` in the `CHANGELOG.md` to the version and date and bumps the version in
@@ -144,7 +148,7 @@ Releases are created by GitHub Actions:
 3. The tag starts the release workflow (`.github/workflows/tags.yml`). It
    - checks that the `CHANGELOG.md` has a section for the version
    - builds the frontend and the backend for all platforms, signs and zips the plugin (`make package-and-zip`)
-   - validates the package with the Grafana plugin validator (not for pre-releases)
+   - validates the package and the source code with the Grafana plugin validator (not for pre-releases)
    - runs the end-to-end tests against the signed package (Grafana production mode) for all `E2E_GRAFANA_VERSIONS`
    - creates the GitHub release with the zip, its md5 hash, a build provenance attestation and release notes
      (`release_template.md` and the `CHANGELOG.md` section of the version)
