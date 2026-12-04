@@ -92,30 +92,11 @@ jobs:
           name: plugin-package
           path: ${{ needs.metadata.outputs.archive }}
   # testing on macos and windows is currently not done as docker is not available on the runners
-  e2e-grafana-versions:
-    runs-on: ubuntu-latest
-    needs: metadata
-    outputs:
-      versions: ${{ steps.versions.outputs.versions }}
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          ref: refs/tags/${{ needs.metadata.outputs.tag }}
-      - name: Read the Grafana versions from the Makefile
-        id: versions
-        run: echo "versions=$(make -s print-e2e-grafana-versions)" >> "$GITHUB_OUTPUT"
   test-selenium-release-linux:
-    name: test-selenium-release-linux (Grafana ${{ matrix.grafana }})
     runs-on: ubuntu-latest
     needs:
       - metadata
       - create-artifacts
-      - e2e-grafana-versions
-    # one job per Grafana version (E2E_GRAFANA_VERSIONS in the Makefile), running in parallel
-    strategy:
-      fail-fast: false
-      matrix:
-        grafana: ${{ fromJSON(needs.e2e-grafana-versions.outputs.versions) }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -148,7 +129,8 @@ jobs:
       - name: Run Selenium Tests
         env:
           VERBOSE_TEST_OUTPUT: 1
-        run: make test-e2e-no-build E2E_GRAFANA_VERSIONS=${{ matrix.grafana }}
+        # runs the tests against all Grafana versions (E2E_GRAFANA_VERSIONS in the Makefile) in parallel
+        run: make test-e2e-no-build
   create-release:
     runs-on: ubuntu-latest
     permissions:

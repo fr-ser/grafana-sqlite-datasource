@@ -102,10 +102,6 @@ test-e2e: build-backend-docker build-frontend test-e2e-no-build
 test-e2e-no-build:
 	./scripts/test-e2e.sh $(E2E_GRAFANA_VERSIONS)
 
-#: Print the Grafana versions of the end-to-end tests as a JSON array (used for the CI matrix)
-print-e2e-grafana-versions:
-	@printf '%s\n' $(E2E_GRAFANA_VERSIONS) | jq -R . | jq -cs .
-
 #: Run the frontend tests
 test-frontend:
 	npm run test:ci
