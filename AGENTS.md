@@ -42,9 +42,10 @@ make teardown
 
 ```sh
 make test-backend    # gotestsum + golangci-lint for ./pkg/...
-make test-frontend   # jest (CI mode) + eslint + typecheck
+make test-frontend   # jest (CI mode) + eslint + typecheck + typecheck against the oldest supported Grafana
 make test-e2e        # build backend for docker + frontend, then playwright tests
-make test-e2e-no-build  # playwright tests without rebuilding
+make test-e2e-no-build  # playwright tests without rebuilding (all Grafana versions in E2E_GRAFANA_VERSIONS, in parallel via scripts/test-e2e.sh)
+make test-e2e-no-build E2E_GRAFANA_VERSIONS=latest  # playwright tests against a single Grafana version
 make test            # all of the above
 ```
 
@@ -111,6 +112,14 @@ Security-sensitive env vars (set via `grafana.ini` `[plugin.frser-sqlite-datasou
 - **`QueryEditor.tsx`** — Monaco SQL editor (with legacy textarea fallback), format-as selector (Table / Time series), and time-column tag input.
 - **`ConfigEditor.tsx`** — datasource config form: path, pathPrefix (default `file:`), pathOptions (default `_pragma=query_only(1)`), securePathOptions, attachLimit.
 
+### Grafana version compatibility (frontend)
+
+- Supported range: `grafanaDependency` in `src/plugin.json` (7.2.0; 7.0 and 7.1 lack `CodeEditor` and data source annotations) up to the latest Grafana release.
+- `@grafana/*`, `react` and `react-dom` are webpack externals provided by the running Grafana; the versions in `package.json` (latest Grafana) only affect types, tests and linting.
+- Frontend code must only use `@grafana/*` APIs that exist in Grafana 7.2 and React 16 APIs (no `useId`, `useTransition`, ...), or feature-detect newer ones with a fallback. `npm run typecheck:min-grafana` checks this against the packages in `compat/grafana-7.2` (installed on demand, no lockfile).
+- E2E tests (`e2e/`) run against every version in `E2E_GRAFANA_VERSIONS` (`Makefile`), including `latest`. Selectors differ per Grafana version, so keep selectors for all versions (e.g. XPath unions or Playwright `.or()`).
+- When raising the minimum Grafana version, update `grafanaDependency`, `compat/` and `E2E_GRAFANA_VERSIONS` together.
+
 ### Build system
 
 - **Makefile** — primary task runner; detects OS/arch for binary naming.
@@ -119,7 +128,7 @@ Security-sensitive env vars (set via `grafana.ini` `[plugin.frser-sqlite-datasou
 
 ### CI (`.github/workflows/branches.yml`)
 
-On branch pushes: backend tests + lint, frontend tests + lint + typecheck, multi-arch backend build, and Playwright E2E tests, except for `chore(release): ` commits on `main`.
+On branch pushes: backend tests + lint, frontend tests + lint + typecheck, multi-arch backend build, and frontend build, plugin packaging (signed when the `GRAFANA_API_KEY` secret is available) and Playwright E2E tests (one job per Grafana version in `E2E_GRAFANA_VERSIONS`, read via `make print-e2e-grafana-versions`; they share the cached `node_modules` and the packaged plugin, and a signed plugin is tested in Grafana production mode; the `test-e2e` job sums up all versions, as the branch protection of `main` requires the checks `test-backend`, `test-frontend`, `verify-release` and `test-e2e`), except for `chore(release): ` commits on `main`.
 On `main` only: `semantic-release` for automated versioning and tagging, also skipped for release commits.
 
 **Important:** Keep runtime versions in sync across all files that pin them:

@@ -27,7 +27,7 @@ describe('QueryEditor', () => {
     );
   });
 
-  it.only('allows editing the queryType', async () => {
+  it('allows editing the queryType', async () => {
     const { findByRole } = render(queryEditor);
     const queryTypeContainer = await findByRole('query-type-container');
 

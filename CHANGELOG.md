@@ -8,6 +8,12 @@ The following changes are waiting for the next major release:
 
 - supporting only Grafana v10 onwards
 
+## [Unreleased]
+
+### Changed
+
+- Lower the minimum Grafana version from 7.3.3 to 7.2.0. The plugin is tested against Grafana 7.2.0, the newest 8.x and 12.x releases and the latest release.
+
 ## [4.0.10] - 2026-11-26
 
 ### Fixed

@@ -37,3 +37,7 @@ e2e-results/
 .codex
 .serena
 
+
+# Playwright
+test-results/
+playwright-report/

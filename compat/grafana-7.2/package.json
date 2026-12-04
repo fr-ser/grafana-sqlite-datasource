@@ -1,0 +1,16 @@
+{
+  "name": "frser-sqlite-datasource-compat-grafana-7.2",
+  "private": true,
+  "description": "Type definitions of the oldest supported Grafana version (plugin.json grafanaDependency). Only used by `npm run typecheck:min-grafana`, never bundled.",
+  "dependencies": {
+    "@grafana/data": "7.2.0",
+    "@grafana/runtime": "7.2.0",
+    "@grafana/ui": "7.2.0",
+    "@types/react": "16.9.56",
+    "@types/react-dom": "16.9.9"
+  },
+  "overrides": {
+    "@types/react": "16.9.56",
+    "@types/react-dom": "16.9.9"
+  }
+}
