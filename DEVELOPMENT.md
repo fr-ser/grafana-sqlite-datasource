@@ -159,9 +159,6 @@ The tag of a release exists before the release workflow runs, so semantic-releas
   `tag` is the existing release tag (`vX.Y.Z` or `vX.Y.Z-rc.N`), its code is built and released.
   `--ref` selects the version of the workflow file: `main` for the current workflow, or the tag itself to run
   the workflow as it was at the time of the tag (`--ref v4.1.1 -f tag=v4.1.1`).
-  The release workflow runs the composite actions (`.github/actions/`) and make targets of the tag,
-  so `--ref main` only works for tags created after they were introduced (after `v4.1.0`).
-  Use `--ref v4.1.0` for `v4.1.0`; older tags do not support the manual run.
   An existing GitHub release of the tag is updated (name, release notes and files are replaced).
 
 - Changes to the plugin code need a new release (a new commit on `main`), do not move existing tags.
