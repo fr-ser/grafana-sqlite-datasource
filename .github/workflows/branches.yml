@@ -8,6 +8,12 @@ on:
 permissions:
   contents: read
 
+# a new push to a branch cancels the running workflow of an older commit.
+# On main the runs are queued instead (never cancel a release half way), semantic-release picks up all commits since the last tag.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 jobs:
   test-backend:
     # skip the release commits of semantic-release on main (they only change the changelog and the version),

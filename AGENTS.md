@@ -131,6 +131,7 @@ Security-sensitive env vars (set via `grafana.ini` `[plugin.frser-sqlite-datasou
 
 On branch pushes: backend tests + lint, frontend tests + lint + typecheck, multi-arch backend build, and frontend build, plugin packaging (signed when the `GRAFANA_API_KEY` secret is available) and Playwright E2E tests (one job per Grafana version in `E2E_GRAFANA_VERSIONS`, read via `make print-e2e-grafana-versions`; they share the cached `node_modules` and the packaged plugin, and a signed plugin is tested in Grafana production mode; the `test-e2e` job sums up all versions, as the branch protection of `main` requires the checks `test-backend`, `test-frontend`, `verify-release` and `test-e2e`), except for `chore(release): ` commits on `main`.
 The release-commit condition is the YAML anchor `*not-a-release-commit`; jobs that `need` a skipped job are skipped as well.
+A new push to a branch cancels the running workflow of that branch (`concurrency`); on `main` the runs are queued instead.
 On `main` only: `semantic-release` for automated versioning and tagging, also skipped for release commits. `semantic-release` and its plugins are pinned devDependencies (`npx semantic-release`), so the release runs with the locked versions and the Node version of `.tool-versions`.
 
 The release workflow (`.github/workflows/tags.yml`, on `v*` tags pushed by `semantic-release`) builds and signs the plugin, runs the E2E tests against the release package (Grafana production mode) and creates the GitHub release.
