@@ -129,7 +129,7 @@ jobs:
           path: ./dist/
       - name: package-and-zip
         env:
-          GRAFANA_API_KEY: ${{ secrets.GRAFANA_API_KEY }}
+          GRAFANA_ACCESS_POLICY_TOKEN: ${{ secrets.GRAFANA_API_KEY }}
         run: make package-and-zip PLUGIN_VERSION=${{ needs.metadata.outputs.version }}
       - name: Lint plugin
         # the rc part of the version is rejected by the plugin validator

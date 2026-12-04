@@ -88,7 +88,7 @@ jobs:
       - build-plugin-backend
     env:
       # job level, as the env of a step is not available in its own `if`
-      GRAFANA_API_KEY: ${{ secrets.GRAFANA_API_KEY }}
+      GRAFANA_ACCESS_POLICY_TOKEN: ${{ secrets.GRAFANA_API_KEY }}
     steps:
       - uses: actions/checkout@v5
       - name: Use Node.js
@@ -110,7 +110,7 @@ jobs:
         run: chmod +x ./dist/gpx_*
       # the e2e tests run the signed plugin in production mode (as installed by users) when the plugin can be signed
       - name: Sign plugin
-        if: ${{ env.GRAFANA_API_KEY != '' }}
+        if: ${{ env.GRAFANA_ACCESS_POLICY_TOKEN != '' }}
         run: npm run sign
       - name: Upload plugin
         uses: actions/upload-artifact@v6
