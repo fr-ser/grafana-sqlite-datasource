@@ -19,6 +19,11 @@ ifeq ($(UNAME_ARC), arm64)
 arc_name := arm64
 endif
 
+# Grafana versions the end-to-end tests run against:
+# the oldest supported version (plugin.json grafanaDependency), older majors with a different UI and the latest release.
+# Override to test a single version, e.g. `make test-e2e-no-build E2E_GRAFANA_VERSIONS=latest`
+E2E_GRAFANA_VERSIONS ?= 7.3.3 8.1.0 12.0.0 latest
+
 help:
 	@grep -B1 -E "^[a-zA-Z0-9_-]+\:([^\=]|$$)" Makefile \
 		| grep -v -- -- \
@@ -61,7 +66,8 @@ build-backend-local:
 
 #: Build the backend for the docker architecture
 build-backend-docker:
-	GOOS=linux GOARCH=$(arc_name) go build -o dist/gpx_sqlite-datasource_linux_$(arc_name) ./pkg
+	@# CGO is disabled (as in the release build) so the binary is static and runs on every Grafana image (e.g. alpine based ones)
+	CGO_ENABLED=0 GOOS=linux GOARCH=$(arc_name) go build -o dist/gpx_sqlite-datasource_linux_$(arc_name) ./pkg
 
 #: Build the backend for all supported environments
 build-backend-all:
@@ -94,25 +100,20 @@ test-e2e: build-backend-docker build-frontend test-e2e-no-build
 
 #: Run the end-to-end tests with Playwright without building the backend for docker. This can be helpful if the packages have already been built and signed
 test-e2e-no-build:
-	@echo
-	@docker compose rm --force --stop -v grafana
-	GRAFANA_VERSION=7.3.3 docker compose run --rm start-setup
-	GRAFANA_VERSION=7.3.3 npx playwright test
-	@echo
-	@docker compose rm --force --stop -v grafana
-	GRAFANA_VERSION=8.1.0 docker compose run --rm start-setup
-	GRAFANA_VERSION=8.1.0 npx playwright test
-	@echo
-	@docker compose rm --force --stop -v grafana
-	GRAFANA_VERSION=12.0.0 docker compose run --rm start-setup
-	GRAFANA_VERSION=12.0.0 npx playwright test
-	@echo
+	@set -e; for version in $(E2E_GRAFANA_VERSIONS); do \
+		echo; echo "### End-to-end tests against Grafana $$version"; \
+		docker compose rm --force --stop -v grafana; \
+		if [ "$$version" = "latest" ]; then GRAFANA_VERSION=$$version docker compose pull grafana; fi; \
+		GRAFANA_VERSION=$$version docker compose run --rm start-setup; \
+		GRAFANA_VERSION=$$version npx playwright test; \
+	done
 
 #: Run the frontend tests
 test-frontend:
 	npm run test:ci
 	npm run lint
 	npm run typecheck
+	npm run typecheck:min-grafana
 
 #: Run the backend tests
 test-backend:

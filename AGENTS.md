@@ -42,9 +42,10 @@ make teardown
 
 ```sh
 make test-backend    # gotestsum + golangci-lint for ./pkg/...
-make test-frontend   # jest (CI mode) + eslint + typecheck
+make test-frontend   # jest (CI mode) + eslint + typecheck + typecheck against the oldest supported Grafana
 make test-e2e        # build backend for docker + frontend, then playwright tests
-make test-e2e-no-build  # playwright tests without rebuilding
+make test-e2e-no-build  # playwright tests without rebuilding (all Grafana versions in E2E_GRAFANA_VERSIONS)
+make test-e2e-no-build E2E_GRAFANA_VERSIONS=latest  # playwright tests against a single Grafana version
 make test            # all of the above
 ```
 
@@ -110,6 +111,14 @@ Security-sensitive env vars (set via `grafana.ini` `[plugin.frser-sqlite-datasou
 - **`DataSource.ts`** — extends `DataSourceWithBackend`. `applyTemplateVariables` copies `rawQueryText` → `queryText` after template replacement. `metricFindQuery` supports 1-column results (value only) or 2-column results with `__text`/`__value` naming.
 - **`QueryEditor.tsx`** — Monaco SQL editor (with legacy textarea fallback), format-as selector (Table / Time series), and time-column tag input.
 - **`ConfigEditor.tsx`** — datasource config form: path, pathPrefix (default `file:`), pathOptions (default `_pragma=query_only(1)`), securePathOptions, attachLimit.
+
+### Grafana version compatibility (frontend)
+
+- Supported range: `grafanaDependency` in `src/plugin.json` (7.3.3) up to the latest Grafana release.
+- `@grafana/*`, `react` and `react-dom` are webpack externals provided by the running Grafana; the versions in `package.json` (latest Grafana) only affect types, tests and linting.
+- Frontend code must only use `@grafana/*` APIs that exist in Grafana 7.3 and React 16 APIs (no `useId`, `useTransition`, ...), or feature-detect newer ones with a fallback. `npm run typecheck:min-grafana` checks this against the packages in `compat/grafana-7.3` (installed on demand, no lockfile).
+- E2E tests (`e2e/`) run against every version in `E2E_GRAFANA_VERSIONS` (`Makefile`), including `latest`. Selectors differ per Grafana version, so keep selectors for all versions (e.g. XPath unions or Playwright `.or()`).
+- When raising the minimum Grafana version, update `grafanaDependency`, `compat/` and `E2E_GRAFANA_VERSIONS` together.
 
 ### Build system
 

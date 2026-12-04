@@ -18,6 +18,9 @@ module.exports = {
       'memoize',
       'mimic-function',
       '@wojtekmaj/date-utils',
+      // ESM-only dependencies of @grafana/data >= 13
+      '@react-hookz/web',
+      '@ver0/deep-equal',
     ]),
   ],
 };

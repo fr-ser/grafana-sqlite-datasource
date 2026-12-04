@@ -21,10 +21,8 @@ test.describe('query variables and repetition', () => {
     const v12_panel_data_testid = `//section[contains(@data-testid, 'data-testid Panel header ') and not(contains(@data-testid, 'Time Series With Query Variable'))]`;
 
     const panelXpath = `xpath=(${v7_3_panel_aria_label} | ${v8_1_panel_aria_label} | ${v12_panel_data_testid})`;
-    // Wait for at least one city panel to be rendered before counting all three
-    await page.locator(panelXpath).first().waitFor({ timeout: 5_000 });
-    const cityPanels = await page.locator(panelXpath).all();
-    expect(cityPanels).toHaveLength(3);
+    // repeated panels are rendered one after another (v13 in particular), so wait until all three exist
+    await expect(page.locator(panelXpath)).toHaveCount(3, { timeout: 5_000 });
 
     // Open the Cities variable dropdown (selector differs between versions)
     // first() targets the container div, not the inner input which shares the data-testid prefix on v12
@@ -58,9 +56,7 @@ test.describe('query variables and repetition', () => {
     // v7/v8 used Flot-based graphs with DOM annotation markers.
     // v12 uses canvas (uPlot), where annotations are painted on the canvas and
     // not accessible via DOM hover — skip this assertion when Flot is absent.
-    const annotationMarkers = page.locator(
-      `div.graph-panel__chart div.events_line.flot-temp-elem div`
-    );
+    const annotationMarkers = page.locator(`div.graph-panel__chart div.events_line.flot-temp-elem div`);
     const count = await annotationMarkers.count();
     if (count === 0) {
       return;

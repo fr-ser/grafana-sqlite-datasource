@@ -1,6 +1,12 @@
 import { test } from '@playwright/test';
 import { GRAFANA_URL, login, logHTMLOnFailure } from './helpers';
 
+// v7-v12 label the explore table container with "Explore Table"; v13 renders it as a "Table" panel
+function exploreTableCell(text: string): string {
+  const containers = `//div[contains(@aria-label, 'Explore Table')] | //section[@data-testid='data-testid Panel header Table']`;
+  return `xpath=(${containers})//*[text()[contains(., "${text}")]]`;
+}
+
 test.describe('writing queries', () => {
   test.beforeEach(async ({ page }) => {
     await login(page);
@@ -18,9 +24,7 @@ test.describe('writing queries', () => {
     await page.locator('.explore-toolbar, nav[aria-label="Explore toolbar"]').click();
 
     // check that the query was executed with the new input
-    await page
-      .locator(`xpath=//div[contains(@aria-label, 'Explore Table')]//*[text()[contains(., "12345678987654321")]]`)
-      .waitFor({ timeout: 5_000 });
+    await page.locator(exploreTableCell('12345678987654321')).first().waitFor({ timeout: 5_000 });
 
     await logHTMLOnFailure(page);
   });
@@ -39,10 +43,7 @@ test.describe('writing queries', () => {
     await page.locator('[role="query-editor-input"]').fill('SELECT 231992');
 
     // check that the query was executed with the new input
-    await page
-      .locator(`xpath=//div[contains(@aria-label, 'Explore Table')]//*[text()[contains(., "231992")]]`)
-      .first()
-      .waitFor({ timeout: 5_000 });
+    await page.locator(exploreTableCell('231992')).first().waitFor({ timeout: 5_000 });
 
     await logHTMLOnFailure(page);
   });

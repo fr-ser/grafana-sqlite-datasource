@@ -43,6 +43,29 @@ make start # credentials admin / admin123
 make test
 ```
 
+### Grafana version compatibility
+
+The plugin supports every Grafana version from `grafanaDependency` in `src/plugin.json` (currently 7.3.3) up
+to the latest release.
+
+The `@grafana/*` packages, `react` and `react-dom` are webpack externals: they are not bundled, but provided by
+the Grafana instance that loads the plugin. The versions in `package.json` are therefore only used for types,
+unit tests and linting. They are kept on the latest Grafana release (to see deprecations early), while the
+plugin code must only use APIs that already exist in the oldest supported Grafana version (and its React 16).
+
+This is guarded by two checks:
+
+- `npm run typecheck:min-grafana` (part of `make test-frontend`) type checks `src/` against the
+  Grafana 7.3.3 packages and React 16 types installed into `compat/grafana-7.3` (not bundled, no lockfile).
+  If it fails, use an older API or feature-detect the newer one, e.g.
+  `const NewThing = (ui as any).NewThing; return NewThing ? <NewThing /> : <Fallback />;`
+- The end-to-end tests run against the Grafana versions in `E2E_GRAFANA_VERSIONS` in the `Makefile`
+  (the oldest supported version, older majors and `latest`). A single version can be tested with
+  `make test-e2e-no-build E2E_GRAFANA_VERSIONS=latest`.
+
+When raising the minimum Grafana version, update `grafanaDependency`, the `compat/` package versions and
+`E2E_GRAFANA_VERSIONS` together.
+
 ### Quick e2e tests with Selenium
 
 First start the docker environment with `make selenium-test`. This will also run the tests.
