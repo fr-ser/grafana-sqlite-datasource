@@ -1,6 +1,6 @@
 // Type checks the plugin source against the APIs of the oldest supported Grafana version.
 // At runtime Grafana provides its own @grafana/* and React (they are webpack externals),
-// so the plugin must only use APIs that already exist in Grafana 7.3 (and React 16).
+// so the plugin must only use APIs that already exist in Grafana 7.2 (and React 16).
 // Install the types with `npm run install:min-grafana`, then run `npm run typecheck:min-grafana`.
 {
   "extends": "../../tsconfig.json",
@@ -10,14 +10,14 @@
     "typeRoots": ["./node_modules/@types"],
     "types": [],
     "paths": {
-      "@grafana/data": ["../compat/grafana-7.3/node_modules/@grafana/data"],
-      "@grafana/runtime": ["../compat/grafana-7.3/node_modules/@grafana/runtime"],
-      "@grafana/ui": ["../compat/grafana-7.3/node_modules/@grafana/ui"],
-      "react": ["../compat/grafana-7.3/node_modules/@types/react"],
-      "react-dom": ["../compat/grafana-7.3/node_modules/@types/react-dom"]
+      "@grafana/data": ["../compat/grafana-7.2/node_modules/@grafana/data"],
+      "@grafana/runtime": ["../compat/grafana-7.2/node_modules/@grafana/runtime"],
+      "@grafana/ui": ["../compat/grafana-7.2/node_modules/@grafana/ui"],
+      "react": ["../compat/grafana-7.2/node_modules/@types/react"],
+      "react-dom": ["../compat/grafana-7.2/node_modules/@types/react-dom"]
     }
   },
-  // the 7.3 typings rely on the global `css` prop augmentation of @emotion/core, which Grafana's own build loaded
+  // the 7.2 typings rely on the global `css` prop augmentation of @emotion/core, which Grafana's own build loaded
   "include": ["../../src", "../../.config/types", "./node_modules/@emotion/core/types/index.d.ts"],
   // tests run against the current packages (jest, testing-library, React 18)
   "exclude": ["../../src/**/*.test.ts", "../../src/**/*.test.tsx", "../../src/test"]

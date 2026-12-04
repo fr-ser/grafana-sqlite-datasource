@@ -75,7 +75,7 @@
     "test": "jest --watch --onlyChanged",
     "test:ci": "jest --passWithNoTests --maxWorkers 4",
     "typecheck": "tsc --noEmit",
-    "typecheck:min-grafana": "npm install --prefix compat/grafana-7.3 --no-package-lock --ignore-scripts --legacy-peer-deps --no-audit --no-fund --loglevel=error && tsc -p compat/grafana-7.3/tsconfig.json",
+    "typecheck:min-grafana": "npm install --prefix compat/grafana-7.2 --no-package-lock --ignore-scripts --legacy-peer-deps --no-audit --no-fund --loglevel=error && tsc -p compat/grafana-7.2/tsconfig.json",
     "lint": "eslint --cache --ignore-path ./.gitignore --ext .js,.jsx,.ts,.tsx .",
     "lint:fix": "npm run lint -- --fix && prettier --write --list-different .",
     "e2e": "playwright test",
