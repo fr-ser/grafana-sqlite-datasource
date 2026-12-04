@@ -20,9 +20,10 @@ arc_name := arm64
 endif
 
 # Grafana versions the end-to-end tests run against:
-# the oldest supported version (plugin.json grafanaDependency), older majors with a different UI and the latest release.
+# the oldest supported version (plugin.json grafanaDependency), the newest release of older majors and the latest release.
+# There are no floating major tags (e.g. grafana/grafana:12), so the newest patch release of a major is pinned.
 # Override to test a single version, e.g. `make test-e2e-no-build E2E_GRAFANA_VERSIONS=latest`
-E2E_GRAFANA_VERSIONS ?= 7.3.3 8.1.0 12.0.0 latest
+E2E_GRAFANA_VERSIONS ?= 7.3.3 8.5.27 12.4.16 latest
 
 help:
 	@grep -B1 -E "^[a-zA-Z0-9_-]+\:([^\=]|$$)" Makefile \

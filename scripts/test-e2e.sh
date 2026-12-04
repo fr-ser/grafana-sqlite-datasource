@@ -65,6 +65,10 @@ for i in "${!pids[@]}"; do
     echo
     echo "### Grafana $version logs"
     docker compose -p "$project" logs grafana | tail -n 200
+    container=$(docker compose -p "$project" ps --all --quiet grafana)
+    if [ -n "$container" ]; then
+      echo "Grafana $version container: $(docker inspect -f 'status={{.State.Status}} restarts={{.RestartCount}}' "$container")"
+    fi
   fi
   GRAFANA_VERSION="$version" docker compose -p "$project" down --remove-orphans --volumes --timeout=2 >/dev/null 2>&1
 done

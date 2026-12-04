@@ -9,11 +9,12 @@ test.describe('configure', () => {
   test('configures the plugin', async ({ page }) => {
     // /datasources/new works on v7/v8; v12 redirects it to /connections/datasources/new
     await page.goto(`${GRAFANA_URL}/datasources/new`);
-    // v7/v8: category list with plugin items; v12: one button per datasource type with an aria-label;
+    // v7/v8.1: category list with plugin items; v8.5/v12: one button per datasource type with an aria-label;
     // v13: cards whose heading is a plain button with the plugin name
     const sqliteItem = page
       .locator(
-        "div.add-data-source-item[aria-label='Data source plugin item SQLite'], button[aria-label='Add new data source SQLite']"
+        "div.add-data-source-item[aria-label='Data source plugin item SQLite'], " +
+          "button[aria-label='Add data source SQLite'], button[aria-label='Add new data source SQLite']"
       )
       .or(page.locator("[data-testid='data-testid Card heading'] button", { hasText: /^SQLite$/ }));
     await sqliteItem.first().waitFor({ timeout: 5_000 });
