@@ -2,12 +2,8 @@
 
 This is a Grafana backend plugin to allow using a SQLite database as a data source.
 
-The plugin was built using the grafana plugin sdk and npx grafana toolkit. Information can be
-found at:
-
-- <https://grafana.com/tutorials/build-a-data-source-backend-plugin/>
-- <https://github.com/grafana/grafana-plugin-sdk-go>
-- <https://github.com/grafana/grafana/tree/main/packages/grafana-toolkit>
+It is built with the [Grafana plugin SDK for Go](https://github.com/grafana/grafana-plugin-sdk-go) and the
+Grafana plugin scaffold (`.config/`), see <https://grafana.com/developers/plugin-tools/>.
 
 ## Getting started
 
@@ -59,27 +55,26 @@ This is guarded by two checks:
   Grafana 7.2.0 packages and React 16 types installed into `compat/grafana-7.2` (not bundled, no lockfile).
   If it fails, use an older API or feature-detect the newer one, e.g.
   `const NewThing = (ui as any).NewThing; return NewThing ? <NewThing /> : <Fallback />;`
-- The end-to-end tests run against the Grafana versions in `E2E_GRAFANA_VERSIONS` in the `Makefile`
-  (the oldest supported version, older majors and `latest`). All versions run in parallel
-  (`scripts/test-e2e.sh`), each in its own docker compose project on its own port (3000, 3001, ...).
-  A single version can be tested with `make test-e2e-no-build E2E_GRAFANA_VERSIONS=latest`.
-  In CI every version runs in its own job (more stable than running all versions on one runner), using the
-  plugin package signed once by the `package-plugin` job and Grafana in production mode.
+- The [end-to-end tests](#end-to-end-tests-with-playwright) run against the Grafana versions in
+  `E2E_GRAFANA_VERSIONS` in the `Makefile` (the oldest supported version, older majors and `latest`).
 
 When raising the minimum Grafana version, update `grafanaDependency`, the `compat/` package versions and
 `E2E_GRAFANA_VERSIONS` together.
 
 ### Grafana plugin validator
 
-Grafana reviews plugins for the plugin catalog with its [plugin validator](https://github.com/grafana/plugin-validator)
-(e.g. semgrep code rules: no file system access with the `os` package, ignoring `// nosemgrep` comments;
-osv-scanner: no critical or high severity vulnerabilities in `package-lock.json`, dev dependencies included).
-The `validate-plugin` CI job runs it on the packaged plugin and the source code when a branch would create a release
-(the semantic-release dry run of `verify-release` finds releasable commits, e.g. `fix` or `feat`). Run it for any
-branch with "Run workflow" of the `code` workflow in GitHub Actions (manual runs never create a release).
-The release workflow validates the release package again. This is why semantic-release is not a devDependency but runs with `npx` in
-`scripts/semantic-release.sh`: it depends on `npm`, which bundles a vulnerable `tar`.
-Run it locally (in Docker, with the latest validator) after building the plugin:
+Grafana reviews plugins for the plugin catalog with its [plugin validator](https://github.com/grafana/plugin-validator).
+Among others, it fails on:
+
+- file system access with the `os` package (semgrep code rules; `// nosemgrep` comments are ignored)
+- critical or high severity vulnerabilities in `package-lock.json` or `go.mod` (osv-scanner, dev dependencies
+  included, `osv-scanner.toml` is ignored): update the package or add an `overrides` entry in `package.json`.
+  For this reason semantic-release is not a devDependency but runs with `npx` (`scripts/semantic-release.sh`):
+  it depends on `npm`, which bundles a vulnerable `tar` that cannot be overridden.
+
+The `validate-plugin` CI job runs the validator when a branch would create a release (releasable commits such as
+`fix` or `feat`), or for any branch with "Run workflow" of the `code` workflow (manual runs never create a release).
+The release workflow validates the release package again. Locally (in Docker, with the latest validator):
 
 ```sh
 make build            # or download the `plugin` artifact of a CI run into dist/
@@ -110,8 +105,10 @@ make test-e2e-no-build
 make test-e2e-no-build E2E_GRAFANA_VERSIONS=latest
 ```
 
-`scripts/test-e2e.sh` starts one docker compose project per Grafana version (ports 3000, 3001, ...), runs the tests,
-prints the Grafana logs of failed versions and tears the containers down again.
+`scripts/test-e2e.sh` runs all versions in parallel, each in its own docker compose project on its own port
+(3000, 3001, ...), prints the Grafana logs of failed versions and tears the containers down again.
+In CI every version runs in its own job, using the plugin package signed once by `package-plugin` and Grafana in
+production mode.
 
 While writing or debugging a test, run Playwright directly against a running Grafana (`make start`,
 the Grafana version can be set with `GRAFANA_VERSION`, e.g. `GRAFANA_VERSION=latest make start`):
@@ -149,7 +146,8 @@ Releases are created by GitHub Actions:
    - it pushes the release commit `chore(release): <version>` to `main` and the tag `v<version>`
 3. The tag starts the release workflow (`.github/workflows/tags.yml`). It
    - checks that the `CHANGELOG.md` has a section for the version
-   - builds the frontend and the backend for all platforms, signs and zips the plugin (`make package-and-zip`)
+   - builds the frontend and the backend for all platforms (one job per platform), signs and zips the plugin
+     (`make package-and-zip`)
    - validates the package and the source code with the Grafana plugin validator (not for pre-releases)
    - runs the end-to-end tests against the signed package (Grafana production mode) for all `E2E_GRAFANA_VERSIONS`
    - creates the GitHub release with the zip, its md5 hash, a build provenance attestation and release notes
