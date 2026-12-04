@@ -128,7 +128,7 @@ Security-sensitive env vars (set via `grafana.ini` `[plugin.frser-sqlite-datasou
 
 ### CI (`.github/workflows/branches.yml`)
 
-On branch pushes: backend tests + lint, frontend tests + lint + typecheck, multi-arch backend build, and frontend build, plugin packaging (signed when the `GRAFANA_API_KEY` secret is available) and Playwright E2E tests (one job per Grafana version in `E2E_GRAFANA_VERSIONS`, read via `make print-e2e-grafana-versions`; they share the cached `node_modules` and the packaged plugin, and a signed plugin is tested in Grafana production mode), except for `chore(release): ` commits on `main`.
+On branch pushes: backend tests + lint, frontend tests + lint + typecheck, multi-arch backend build, and frontend build, plugin packaging (signed when the `GRAFANA_API_KEY` secret is available) and Playwright E2E tests (one job per Grafana version in `E2E_GRAFANA_VERSIONS`, read via `make print-e2e-grafana-versions`; they share the cached `node_modules` and the packaged plugin, and a signed plugin is tested in Grafana production mode; the `test-e2e` job sums up all versions, as the branch protection of `main` requires the checks `test-backend`, `test-frontend`, `verify-release` and `test-e2e`), except for `chore(release): ` commits on `main`.
 On `main` only: `semantic-release` for automated versioning and tagging, also skipped for release commits.
 
 **Important:** Keep runtime versions in sync across all files that pin them:
