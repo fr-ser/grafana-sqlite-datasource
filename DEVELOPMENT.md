@@ -69,27 +69,52 @@ This is guarded by two checks:
 When raising the minimum Grafana version, update `grafanaDependency`, the `compat/` package versions and
 `E2E_GRAFANA_VERSIONS` together.
 
-### Quick e2e tests with Selenium
+### End-to-end tests with Playwright
 
-First start the docker environment with `make selenium-test`. This will also run the tests.
-Regardless of the tests passing the environment will stay up and running.
+The end-to-end tests in `e2e/` use [Playwright](https://playwright.dev/) (Chromium) against Grafana running in
+docker compose with the provisioned data sources and dashboards of `grafana_config/`
+(configuration in `playwright.config.ts`).
+Playwright runs on the host, so it works on ARM machines (e.g. Apple Silicon) as well.
 
-Now you can connect to the dockerized browser via a `VNC` client/viewer.
+Install the browser once (after `make install`):
 
-The VNC password is `secret`.
+```sh
+npx playwright install chromium
+```
 
-**Note - Macos M1/AMD support:** The selenium image does not support arm architectures yet.
+Run the tests:
 
-In order to run the tests on an ARM architecture please change the docker image of selenium by using this environment variable:
-`SELENIUM_IMAGE=seleniarm/standalone-chromium:112.0`.
+```sh
+# build the backend (for docker) and the frontend, then test against all E2E_GRAFANA_VERSIONS
+make test-e2e
+# without rebuilding, e.g. after `make build`
+make test-e2e-no-build
+# a single Grafana version
+make test-e2e-no-build E2E_GRAFANA_VERSIONS=latest
+```
 
-You can find more information here: <https://github.com/SeleniumHQ/docker-selenium#experimental-mult-arch-aarch64armhfamd64-images>
+`scripts/test-e2e.sh` starts one docker compose project per Grafana version (ports 3000, 3001, ...), runs the tests,
+prints the Grafana logs of failed versions and tears the containers down again.
 
-#### VNC Viewer
+While writing or debugging a test, run Playwright directly against a running Grafana (`make start`,
+the Grafana version can be set with `GRAFANA_VERSION`, e.g. `GRAFANA_VERSION=latest make start`):
 
-On linux distributions you can use remmina as a VNC viewer.
+```sh
+npm run e2e                               # all tests, headless
+npm run e2e -- e2e/configure.test.ts      # a single test file
+npm run e2e:ui                            # Playwright UI mode: watch the browser, step through and re-run tests
+npx playwright test --headed --debug      # headed browser with the Playwright inspector
+GRAFANA_URL=http://localhost:3001 npm run e2e   # another Grafana instance
+```
 
-On MacOs you can use the preinstalled "screen sharing" application as a VNC viewer.
+Tips:
+
+- Selectors differ between Grafana versions. Keep the selectors of all versions in `E2E_GRAFANA_VERSIONS`,
+  e.g. with CSS selector lists or Playwright's `.or()`.
+- Screenshots of failed tests are written to `test-results/`; in CI a failed retry also records a trace
+  (`npx playwright show-trace <trace.zip>`). CI uploads `test-results/` of failed versions as the
+  `playwright-test-results-grafana-<version>` artifact.
+- `VERBOSE_TEST_OUTPUT=1` prints the page HTML when a test fails (see `logHTMLOnFailure` in `e2e/helpers.ts`).
 
 ## Release process
 
