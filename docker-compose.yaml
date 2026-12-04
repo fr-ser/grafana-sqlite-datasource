@@ -1,10 +1,6 @@
 services:
   grafana:
     image: grafana/grafana:${GRAFANA_VERSION:-8.1.0}
-    # Grafana 12.0 can exit on startup with "Datasource provisioning error: database is locked"
-    # (lock contention in its internal SQLite database, mostly on busy machines such as CI with
-    # several Grafana versions running in parallel). A restart recovers from that.
-    restart: on-failure
     environment:
       TZ: Europe/Berlin
     # uncomment to install a comma separated list of plugins
