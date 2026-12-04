@@ -8,6 +8,13 @@ The following changes are waiting for the next major release:
 
 - supporting only Grafana v10 onwards
 
+## [Unreleased]
+
+### Fixed
+
+- The health check no longer creates a database file for a path that does not exist, e.g. when the path starts with `//`. It checks the file with SQLite instead of directly accessing the file system, which Grafana's plugin review does not allow.
+- The health check finds files of URI paths with encoded characters (e.g. `%20`) with the `file:` path prefix.
+
 ## [4.1.0] - 2026-12-04
 
 ### Changed
