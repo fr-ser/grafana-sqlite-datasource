@@ -9,7 +9,64 @@ import (
 	"strings"
 
 	"github.com/grafana/grafana-plugin-sdk-go/backend"
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 )
+
+// sqliteURIPathEscaper escapes the characters SQLite treats specially in the path of a "file:" URI.
+var sqliteURIPathEscaper = strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23")
+
+// readOnlyDSN returns a DSN that opens the same file as pathPrefix+path, but read-only.
+func readOnlyDSN(pathPrefix string, path string) string {
+	if pathPrefix == "" {
+		// a plain file name, which has to be escaped to become the path of a "file:" URI.
+		// For absolute paths an empty authority ("file://") keeps a path starting with "//"
+		// from becoming the authority.
+		uri := "file:"
+		if strings.HasPrefix(path, "/") {
+			uri = "file://"
+		}
+		return uri + sqliteURIPathEscaper.Replace(path) + "?mode=ro"
+	}
+	// path is already (part of) a "file:" URI. SQLite ignores the fragment, which would also hide
+	// the mode parameter, and applies the last mode parameter, so mode=ro wins over one in path.
+	path, _, _ = strings.Cut(path, "#")
+	if strings.Contains(path, "?") {
+		return pathPrefix + path + "&mode=ro"
+	}
+	return pathPrefix + path + "?mode=ro"
+}
+
+// checkFileExists checks that pathPrefix+path is a readable file by opening it read-only with
+// SQLite (mode=ro). Unlike the default mode (rwc), this does not create a missing file.
+// SQLite does the check instead of the os package, as Grafana's plugin validator does not
+// allow plugins to access the file system directly.
+func checkFileExists(pathPrefix string, path string) (resultErr error) {
+	db, err := sql.Open("sqlite", readOnlyDSN(pathPrefix, path))
+	if err != nil {
+		return fmt.Errorf("error opening %s%s: %v", pathPrefix, path, err)
+	}
+	defer func() {
+		if err := db.Close(); err != nil {
+			resultErr = errors.Join(resultErr, fmt.Errorf("error closing database file: %v", err))
+		}
+	}()
+
+	// Ping opens the file. Any error fails the check: continuing would open the path with
+	// mode rwc, which creates a missing file.
+	err = db.Ping()
+	var sqliteErr *sqlite.Error
+	switch {
+	case err == nil:
+		return nil
+	case errors.As(err, &sqliteErr) && sqliteErr.Code()&0xff == sqlite3.SQLITE_CANTOPEN:
+		return fmt.Errorf("no file exists at the file path or it cannot be opened: %v", err)
+	case errors.As(err, &sqliteErr) && sqliteErr.Code()&0xff == sqlite3.SQLITE_IOERR:
+		return fmt.Errorf("the file at the file path cannot be read, it may be a directory: %v", err)
+	default:
+		return fmt.Errorf("error opening the file at the file path read-only: %v", err)
+	}
+}
 
 func checkDB(pathPrefix string, path string, options string) (resultErr error) {
 	blocked, err := IsPathBlocked(pathPrefix + path)
@@ -21,13 +78,8 @@ func checkDB(pathPrefix string, path string, options string) (resultErr error) {
 	}
 
 	if pathPrefix == "file:" || pathPrefix == "" {
-		fileInfo, err := os.Stat(path)
-		if errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("no file exists at the file path")
-		} else if err != nil {
-			return fmt.Errorf("error checking path: %v", err)
-		} else if fileInfo.IsDir() {
-			return fmt.Errorf("the provided path is a directory instead of a file")
+		if err := checkFileExists(pathPrefix, path); err != nil {
+			return err
 		}
 	}
 
