@@ -14,7 +14,8 @@ All common tasks are managed via `make`. Run `make help` for a full list.
 
 ```sh
 make install            # installs both Go and JS dependencies
-make install-go-dependencies   # Go deps + golangci-lint
+make install-go-dependencies   # Go deps + tools (mage, gotestsum) + golangci-lint
+make install-go-build-dependencies   # Go deps + tools, without golangci-lint (CI build jobs)
 make install-js-dependencies   # npm install
 ```
 
@@ -129,13 +130,18 @@ Security-sensitive env vars (set via `grafana.ini` `[plugin.frser-sqlite-datasou
 ### CI (`.github/workflows/branches.yml`)
 
 On branch pushes: backend tests + lint, frontend tests + lint + typecheck, multi-arch backend build, and frontend build, plugin packaging (signed when the `GRAFANA_API_KEY` secret is available) and Playwright E2E tests (one job per Grafana version in `E2E_GRAFANA_VERSIONS`, read via `make print-e2e-grafana-versions`; they share the cached `node_modules` and the packaged plugin, and a signed plugin is tested in Grafana production mode; the `test-e2e` job sums up all versions, as the branch protection of `main` requires the checks `test-backend`, `test-frontend`, `verify-release` and `test-e2e`), except for `chore(release): ` commits on `main`.
-On `main` only: `semantic-release` for automated versioning and tagging, also skipped for release commits.
+The release-commit condition is the YAML anchor `*not-a-release-commit`; jobs that `need` a skipped job are skipped as well.
+On `main` only: `semantic-release` for automated versioning and tagging, also skipped for release commits. `semantic-release` and its plugins are pinned devDependencies (`npx semantic-release`), so the release runs with the locked versions and the Node version of `.tool-versions`.
+
+The release workflow (`.github/workflows/tags.yml`, on `v*` tags pushed by `semantic-release`) builds and signs the plugin, runs the E2E tests against the release package (Grafana production mode) and creates the GitHub release.
+
+Shared steps are composite actions in `.github/actions/`: `node-modules` (Node.js from `.tool-versions` + `node_modules` from the cache, `npm ci` on a cache miss; one job per workflow saves the cache) and `e2e-setup` (Docker Hub login, `node-modules`, cached Playwright browser). The workflows have read-only `permissions` by default; grant more per job.
 
 **Important:** Keep runtime versions in sync across all files that pin them:
 
-- **Go** — `go.mod` (`go` directive), `.tool-versions` (`golang`), `branches.yml` + `tags.yml` (`go-version:`).
-- **Node** — `.tool-versions` (`nodejs`), `package.json` (`engines.node`), `branches.yml` + `tags.yml` (`node-version: 22.22.x`).
-- **Shared action versions** — `actions/checkout`, `actions/setup-go`, `actions/setup-node`, `actions/upload-artifact`, `actions/download-artifact`, `docker/login-action` should be on the same version in both workflow files.
+- **Go** — `go.mod` (`go` directive) and `.tool-versions` (`golang`). The workflows read `go.mod` (`go-version-file`).
+- **Node** — `.tool-versions` (`nodejs`) and `package.json` (`engines.node`). The workflows and composite actions read `.tool-versions` (`node-version-file`).
+- **Shared action versions** — `actions/checkout`, `actions/setup-go`, `actions/setup-node`, `actions/cache`, `actions/upload-artifact`, `actions/download-artifact`, `docker/login-action` should be on the same version in all workflow files and composite actions.
 
 When bumping any of these, grep all of the above files and update every occurrence together.
 

@@ -36,14 +36,22 @@ help:
 add-git-hook:
 	ln -s ../../githooks/pre-push .git/hooks/pre-push
 
-#: Install go dependencies
-install-go-dependencies:
+# the pinned version of 2.11.4 is due to issues installing v 2.12 (locally and in CI)
+GOLANGCI_LINT_VERSION := v2.11.4
+
+#: Install go dependencies (including golangci-lint)
+install-go-dependencies: install-go-build-dependencies install-golangci-lint
+
+#: Install the go dependencies to build and test the backend (without golangci-lint)
+install-go-build-dependencies:
 	go mod download
-	# install golangci-lint
-	@# the pinned version of 2.11.4 is due to issues installing v 2.12 (locally and in CI)
-	curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh | sh -s -- -b $$(go env GOPATH)/bin v2.11.4
 	@echo Installing tools from tools.go
 	@cat tools.go | grep _ | awk -F'"' '{print $$2}' | xargs -tI % go install %
+
+#: Install golangci-lint
+install-golangci-lint:
+	@# the install script is taken from the release tag (not master), so it cannot change unnoticed
+	curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/$(GOLANGCI_LINT_VERSION)/install.sh | sh -s -- -b $$(go env GOPATH)/bin $(GOLANGCI_LINT_VERSION)
 
 #: Install Javascript dependencies
 install-js-dependencies:
@@ -102,6 +110,12 @@ test-e2e: build-backend-docker build-frontend test-e2e-no-build
 #: Run the end-to-end tests with Playwright (all Grafana versions in parallel) without building the backend for docker. This can be helpful if the packages have already been built and signed
 test-e2e-no-build:
 	./scripts/test-e2e.sh $(E2E_GRAFANA_VERSIONS)
+
+#: Switch the Grafana config of the end-to-end tests to production mode, to test a signed plugin as installed by users (changes grafana_config/grafana.ini)
+e2e-production-mode:
+	@# -i.bak works with GNU and BSD (macOS) sed
+	sed -i.bak -e 's/allow_loading_unsigned_plugins = true//' -e 's/app_mode = development/app_mode = production/' grafana_config/grafana.ini
+	rm grafana_config/grafana.ini.bak
 
 #: Print the Grafana versions of the end-to-end tests as a JSON array (used for the CI matrix)
 print-e2e-grafana-versions:
