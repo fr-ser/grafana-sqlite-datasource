@@ -3,8 +3,10 @@ package plugin
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"syscall"
 	"testing"
@@ -354,5 +356,132 @@ func TestCheckHealth_AttachLimitAboveZero_Allowed(t *testing.T) {
 	}
 	if result.Status != backend.HealthStatusOk {
 		t.Errorf("Expected HealthStatusOk, but got - %s", result.Status)
+	}
+}
+
+// snapshotDir returns all paths below dir with the content of the files (directories map to "/").
+func snapshotDir(t *testing.T, dir string) map[string]string {
+	t.Helper()
+	snapshot := map[string]string{}
+	err := filepath.WalkDir(dir, func(path string, entry os.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if entry.IsDir() {
+			snapshot[path] = "/"
+			return nil
+		}
+		content, err := os.ReadFile(path)
+		snapshot[path] = string(content)
+		return err
+	})
+	if err != nil {
+		t.Fatalf("Could not snapshot %s: %s", dir, err)
+	}
+	return snapshot
+}
+
+func TestCheckHealthShouldFailForInvalidPathsWithoutChangingTheFileSystem(t *testing.T) {
+	testCases := []struct {
+		name            string
+		path            func(dir string) string
+		expectedMessage string
+		// expectedMessageWithFilePrefix overrides expectedMessage for the "file:" prefix
+		expectedMessageWithFilePrefix string
+	}{
+		{
+			name:            "missing file in an existing directory",
+			path:            func(dir string) string { return filepath.Join(dir, "my.db") },
+			expectedMessage: "no file exists at the file path",
+		},
+		{
+			name:            "missing directories",
+			path:            func(dir string) string { return filepath.Join(dir, "missing", "nested", "my.db") },
+			expectedMessage: "no file exists at the file path",
+		},
+		{
+			name:            "missing file with a path starting with //",
+			path:            func(dir string) string { return "/" + filepath.Join(dir, "my.db") },
+			expectedMessage: "no file exists at the file path",
+			// with the "file:" prefix, the path is a URI and "//" starts its authority
+			expectedMessageWithFilePrefix: "invalid uri authority",
+		},
+		{
+			name: "path below a file",
+			path: func(dir string) string {
+				_ = os.WriteFile(filepath.Join(dir, "file"), []byte("content"), 0o600)
+				return filepath.Join(dir, "file", "my.db")
+			},
+			expectedMessage: "no file exists at the file path",
+		},
+		{
+			name:            "directory",
+			path:            func(dir string) string { return dir },
+			expectedMessage: "it may be a directory",
+		},
+		{
+			name: "file that is not a database",
+			path: func(dir string) string {
+				path := filepath.Join(dir, "text.db")
+				_ = os.WriteFile(path, []byte("not a sqlite db"), 0o600)
+				return path
+			},
+			expectedMessage: "file is not a database",
+		},
+	}
+
+	for _, pathPrefix := range []string{"", "file:"} {
+		for _, pathOptions := range []string{"", "_pragma=query_only(1)"} {
+			for _, testCase := range testCases {
+				name := fmt.Sprintf("%s (prefix %q, options %q)", testCase.name, pathPrefix, pathOptions)
+				t.Run(name, func(t *testing.T) {
+					dir := t.TempDir()
+					path := testCase.path(dir)
+					before := snapshotDir(t, dir)
+
+					ds := sqliteDatasource{pluginConfig{Path: path, PathPrefix: pathPrefix, PathOptions: pathOptions}}
+					result, err := ds.CheckHealth(ctx, nil)
+					if err != nil {
+						t.Fatalf("Unexpected error - %s", err)
+					}
+
+					if result.Status != backend.HealthStatusError {
+						t.Errorf("Expected HealthStatusError, but got - %s", result.Status)
+					}
+					expectedMessage := testCase.expectedMessage
+					if pathPrefix == "file:" && testCase.expectedMessageWithFilePrefix != "" {
+						expectedMessage = testCase.expectedMessageWithFilePrefix
+					}
+					if !strings.Contains(result.Message, expectedMessage) {
+						t.Errorf("Expected message to contain %q, but got: %s", expectedMessage, result.Message)
+					}
+					if after := snapshotDir(t, dir); !reflect.DeepEqual(before, after) {
+						t.Errorf("The file system changed during the check:\nbefore: %v\nafter:  %v", before, after)
+					}
+				})
+			}
+		}
+	}
+}
+
+func TestCheckHealthShouldFailForAMissingRelativePathWithoutCreatingIt(t *testing.T) {
+	for _, pathPrefix := range []string{"", "file:"} {
+		t.Run(fmt.Sprintf("prefix %q", pathPrefix), func(t *testing.T) {
+			path := "missing-relative-dir-of-health-check-test/my.db"
+
+			ds := sqliteDatasource{pluginConfig{Path: path, PathPrefix: pathPrefix}}
+			result, err := ds.CheckHealth(ctx, nil)
+			if err != nil {
+				t.Fatalf("Unexpected error - %s", err)
+			}
+
+			if result.Status != backend.HealthStatusError ||
+				!strings.Contains(result.Message, "no file exists at the file path") {
+				t.Errorf("Expected a missing file error, but got - %s: %s", result.Status, result.Message)
+			}
+			if _, err := os.Stat(filepath.Dir(path)); !os.IsNotExist(err) {
+				t.Errorf("The directory of the relative path was created during the check")
+			}
+		})
 	}
 }

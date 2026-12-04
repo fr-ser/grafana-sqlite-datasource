@@ -19,8 +19,14 @@ var sqliteURIPathEscaper = strings.NewReplacer("%", "%25", "?", "%3f", "#", "%23
 // readOnlyDSN returns a DSN that opens the same file as pathPrefix+path, but read-only.
 func readOnlyDSN(pathPrefix string, path string) string {
 	if pathPrefix == "" {
-		// a plain file name, which has to be escaped to become the path of a "file:" URI
-		return "file:" + sqliteURIPathEscaper.Replace(path) + "?mode=ro"
+		// a plain file name, which has to be escaped to become the path of a "file:" URI.
+		// For absolute paths an empty authority ("file://") keeps a path starting with "//"
+		// from becoming the authority.
+		uri := "file:"
+		if strings.HasPrefix(path, "/") {
+			uri = "file://"
+		}
+		return uri + sqliteURIPathEscaper.Replace(path) + "?mode=ro"
 	}
 	// path is already (part of) a "file:" URI. SQLite ignores the fragment, which would also hide
 	// the mode parameter, and applies the last mode parameter, so mode=ro wins over one in path.
@@ -46,17 +52,21 @@ func checkFileExists(pathPrefix string, path string) (resultErr error) {
 		}
 	}()
 
+	// Ping opens the file and runs "select 1", which does not read the database itself.
+	// Any error fails the check: continuing would open the path with mode rwc, which creates a
+	// missing file.
+	err = db.Ping()
 	var sqliteErr *sqlite.Error
-	if err := db.Ping(); errors.As(err, &sqliteErr) {
-		switch sqliteErr.Code() & 0xff {
-		case sqlite3.SQLITE_CANTOPEN:
-			return fmt.Errorf("no file exists at the file path or it cannot be opened: %v", err)
-		case sqlite3.SQLITE_IOERR:
-			return fmt.Errorf("the file at the file path cannot be read, it may be a directory: %v", err)
-		}
+	switch {
+	case err == nil:
+		return nil
+	case errors.As(err, &sqliteErr) && sqliteErr.Code()&0xff == sqlite3.SQLITE_CANTOPEN:
+		return fmt.Errorf("no file exists at the file path or it cannot be opened: %v", err)
+	case errors.As(err, &sqliteErr) && sqliteErr.Code()&0xff == sqlite3.SQLITE_IOERR:
+		return fmt.Errorf("the file at the file path cannot be read, it may be a directory: %v", err)
+	default:
+		return fmt.Errorf("error opening the file at the file path read-only: %v", err)
 	}
-	// Any other error is left to the actual check of the database, which reports it.
-	return nil
 }
 
 func checkDB(pathPrefix string, path string, options string) (resultErr error) {
