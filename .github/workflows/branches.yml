@@ -51,7 +51,15 @@ jobs:
           path: ./dist/
   build-plugin-backend:
     if: *not-a-release-commit
+    name: build-plugin-backend (${{ matrix.target }})
     runs-on: ubuntu-latest
+    # one job per platform: the cold build of every platform takes about a minute (modernc.org/sqlite is large),
+    # building them in parallel on separate runners is much faster than all of them on one runner.
+    # The jobs only restore the Go cache of setup-go (key hit, nothing saved), so they do not add to the cache size.
+    strategy:
+      matrix:
+        # mage targets of the Magefile.go (`mage -l`), the same platforms as `make build-backend-all`
+        target: [build:linux, build:linuxARM64, build:linuxARM, build:windows, build:darwin, build:darwinARM64, freeBSD]
     steps:
       - uses: actions/checkout@v5
       - name: Set up Go
@@ -60,12 +68,15 @@ jobs:
           go-version-file: go.mod
       - name: Install go build dependencies
         run: make install-go-build-dependencies
-      - name: build all versions
-        run: make build-backend-all
-      - name: Upload linux binaries
+      - name: Build ${{ matrix.target }}
+        run: mage -v ${{ matrix.target }}
+      - name: Artifact name
+        id: artifact
+        run: echo "name=plugin-executable-$(echo '${{ matrix.target }}' | tr ':' '-')" >> "$GITHUB_OUTPUT"
+      - name: Upload binary
         uses: actions/upload-artifact@v6
         with:
-          name: plugin-executables
+          name: ${{ steps.artifact.outputs.name }}
           path: ./dist/
   package-plugin:
     if: *not-a-release-commit
@@ -90,7 +101,8 @@ jobs:
       - name: Download plugin backend
         uses: actions/download-artifact@v7
         with:
-          name: plugin-executables
+          pattern: plugin-executable-*
+          merge-multiple: true
           path: ./dist/
       - name: fix file permissions
         run: chmod +x ./dist/gpx_*

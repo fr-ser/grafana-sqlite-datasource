@@ -26,7 +26,7 @@ make build              # frontend + backend (local arch + docker/linux)
 make build-frontend     # webpack production build → dist/
 make build-backend-local   # go build for current OS/arch → dist/
 make build-backend-docker  # go build for linux (current arch) → dist/
-make build-backend-all     # mage: all supported platforms including freebsd, arm
+make build-backend-all     # mage: all supported platforms including freebsd, linux/arm (ARMv6), in parallel
 make build-frontend-watch  # webpack --watch (dev mode)
 ```
 
@@ -125,12 +125,12 @@ Security-sensitive env vars (set via `grafana.ini` `[plugin.frser-sqlite-datasou
 ### Build system
 
 - **Makefile** — primary task runner; detects OS/arch for binary naming.
-- **Magefile.go** — used by `build-backend-all` via `mage`; calls the Grafana SDK's `BuildAll` then adds freebsd/amd64 and linux/arm (ARMv6) builds.
+- **Magefile.go** — used by `build-backend-all` via `mage`; runs the Grafana SDK's `BuildAll` and a `freeBSD` target in parallel. A before-build callback sets `GOARM=6` for the SDK's linux/arm build (Raspberry Pi Zero/1). Single platforms: `mage build:linux`, `mage freeBSD`, ... (`mage -l`).
 - **Webpack** config is in `.config/webpack/webpack.config.ts` (Grafana plugin scaffold).
 
 ### CI (`.github/workflows/branches.yml`)
 
-On branch pushes: backend tests + lint, frontend tests + lint + typecheck, multi-arch backend build, and frontend build, plugin packaging (signed when the `GRAFANA_API_KEY` secret is available) and Playwright E2E tests (one job per Grafana version in `E2E_GRAFANA_VERSIONS`, read via `make print-e2e-grafana-versions`; they share the cached `node_modules` and the packaged plugin, and a signed plugin is tested in Grafana production mode; the `test-e2e` job sums up all versions, as the branch protection of `main` requires the checks `test-backend`, `test-frontend`, `verify-release` and `test-e2e`), except for `chore(release): ` commits on `main`.
+On branch pushes: backend tests + lint, frontend tests + lint + typecheck, multi-arch backend build (one job per platform, i.e. mage target, merged by `package-plugin`) and frontend build, plugin packaging (signed when the `GRAFANA_API_KEY` secret is available) and Playwright E2E tests (one job per Grafana version in `E2E_GRAFANA_VERSIONS`, read via `make print-e2e-grafana-versions`; they share the cached `node_modules` and the packaged plugin, and a signed plugin is tested in Grafana production mode; the `test-e2e` job sums up all versions, as the branch protection of `main` requires the checks `test-backend`, `test-frontend`, `verify-release` and `test-e2e`), except for `chore(release): ` commits on `main`.
 The release-commit condition is the YAML anchor `*not-a-release-commit`; jobs that `need` a skipped job are skipped as well.
 A new push to a branch cancels the running workflow of that branch (`concurrency`); on `main` the runs are queued instead.
 On `main` only: `semantic-release` for automated versioning and tagging, also skipped for release commits. `semantic-release` and its plugins are pinned devDependencies (`npx semantic-release`), so the release runs with the locked versions and the Node version of `.tool-versions`.
