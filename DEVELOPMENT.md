@@ -69,6 +69,18 @@ This is guarded by two checks:
 When raising the minimum Grafana version, update `grafanaDependency`, the `compat/` package versions and
 `E2E_GRAFANA_VERSIONS` together.
 
+### Grafana plugin validator
+
+Grafana reviews plugins for the plugin catalog with its [plugin validator](https://github.com/grafana/plugin-validator)
+(e.g. semgrep code rules: no file system access with the `os` package, ignoring `// nosemgrep` comments).
+The `validate-plugin` CI job runs it on every push on the packaged plugin and the source code.
+Run it locally (in Docker, with the latest validator) after building the plugin:
+
+```sh
+make build            # or download the `plugin` artifact of a CI run into dist/
+make validate-plugin
+```
+
 ### End-to-end tests with Playwright
 
 The end-to-end tests in `e2e/` use [Playwright](https://playwright.dev/) (Chromium) against Grafana running in

@@ -117,6 +117,10 @@ e2e-production-mode:
 	sed -i.bak -e 's/allow_loading_unsigned_plugins = true//' -e 's/app_mode = development/app_mode = production/' grafana_config/grafana.ini
 	rm grafana_config/grafana.ini.bak
 
+#: Run Grafana's plugin validator (the checks of the plugin review, in Docker) on the plugin in dist/ and the source code
+validate-plugin:
+	./scripts/validate-plugin.sh
+
 #: Print the Grafana versions of the end-to-end tests as a JSON array (used for the CI matrix)
 print-e2e-grafana-versions:
 	@printf '%s\n' $(E2E_GRAFANA_VERSIONS) | jq -R . | jq -cs .

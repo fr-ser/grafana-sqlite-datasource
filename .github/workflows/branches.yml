@@ -115,6 +115,26 @@ jobs:
         with:
           name: plugin
           path: ./dist/
+  # the checks of Grafana's plugin review (https://github.com/grafana/plugin-validator) on the packaged plugin,
+  # so issues show up before a release is submitted to the plugin catalog
+  validate-plugin:
+    runs-on: ubuntu-latest
+    needs: package-plugin
+    steps:
+      - uses: actions/checkout@v5
+      # the validator runs in its Docker image (rate limits of the image pulls)
+      - name: Login to DockerHub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Download plugin
+        uses: actions/download-artifact@v7
+        with:
+          name: plugin
+          path: ./dist/
+      - name: Validate plugin
+        run: make validate-plugin
   e2e-grafana-versions:
     if: *not-a-release-commit
     runs-on: ubuntu-latest
@@ -203,6 +223,7 @@ jobs:
       - test-e2e
       - test-backend
       - test-frontend
+      - validate-plugin
     steps:
       - name: Checkout
         uses: actions/checkout@v5
