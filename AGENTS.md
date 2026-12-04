@@ -114,9 +114,9 @@ Security-sensitive env vars (set via `grafana.ini` `[plugin.frser-sqlite-datasou
 
 ### Grafana version compatibility (frontend)
 
-- Supported range: `grafanaDependency` in `src/plugin.json` (7.3.3) up to the latest Grafana release.
+- Supported range: `grafanaDependency` in `src/plugin.json` (7.2.0; 7.0 and 7.1 lack `CodeEditor` and data source annotations) up to the latest Grafana release.
 - `@grafana/*`, `react` and `react-dom` are webpack externals provided by the running Grafana; the versions in `package.json` (latest Grafana) only affect types, tests and linting.
-- Frontend code must only use `@grafana/*` APIs that exist in Grafana 7.3 and React 16 APIs (no `useId`, `useTransition`, ...), or feature-detect newer ones with a fallback. `npm run typecheck:min-grafana` checks this against the packages in `compat/grafana-7.3` (installed on demand, no lockfile).
+- Frontend code must only use `@grafana/*` APIs that exist in Grafana 7.2 and React 16 APIs (no `useId`, `useTransition`, ...), or feature-detect newer ones with a fallback. `npm run typecheck:min-grafana` checks this against the packages in `compat/grafana-7.2` (installed on demand, no lockfile).
 - E2E tests (`e2e/`) run against every version in `E2E_GRAFANA_VERSIONS` (`Makefile`), including `latest`. Selectors differ per Grafana version, so keep selectors for all versions (e.g. XPath unions or Playwright `.or()`).
 - When raising the minimum Grafana version, update `grafanaDependency`, `compat/` and `E2E_GRAFANA_VERSIONS` together.
 
@@ -128,7 +128,7 @@ Security-sensitive env vars (set via `grafana.ini` `[plugin.frser-sqlite-datasou
 
 ### CI (`.github/workflows/branches.yml`)
 
-On branch pushes: backend tests + lint, frontend tests + lint + typecheck, multi-arch backend build, and Playwright E2E tests (one job, all Grafana versions in `E2E_GRAFANA_VERSIONS` in parallel), except for `chore(release): ` commits on `main`.
+On branch pushes: backend tests + lint, frontend tests + lint + typecheck, multi-arch backend build, and frontend build, plugin packaging (signed when the `GRAFANA_API_KEY` secret is available) and Playwright E2E tests (one job per Grafana version in `E2E_GRAFANA_VERSIONS`, read via `make print-e2e-grafana-versions`; they share the cached `node_modules` and the packaged plugin, and a signed plugin is tested in Grafana production mode), except for `chore(release): ` commits on `main`.
 On `main` only: `semantic-release` for automated versioning and tagging, also skipped for release commits.
 
 **Important:** Keep runtime versions in sync across all files that pin them:
