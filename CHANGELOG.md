@@ -8,6 +8,12 @@ The following changes are waiting for the next major release:
 
 - supporting only Grafana v10 onwards
 
+## [Unreleased]
+
+### Changed
+
+- Sign the plugin with version 4 of Grafana's signing tool (`@grafana/sign-plugin`).
+
 ## [4.1.1] - 2026-12-04
 
 ### Fixed

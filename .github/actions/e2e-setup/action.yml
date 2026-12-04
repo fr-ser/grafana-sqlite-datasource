@@ -24,7 +24,7 @@ runs:
     # all jobs of the matrix miss the cache after a Playwright update, the first one to finish saves it
     - name: Cache the Playwright browser
       id: playwright-cache
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: ~/.cache/ms-playwright
         key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium

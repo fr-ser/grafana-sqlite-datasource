@@ -10,7 +10,7 @@ jobs:
     permissions:
       issues: write
     steps:
-      - uses: actions/stale@v10
+      - uses: actions/stale@v11
         with:
           # only issues, pull requests are never marked as stale or closed
           days-before-pr-stale: -1

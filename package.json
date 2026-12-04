@@ -57,9 +57,9 @@
     "webpack-virtual-modules": "^0.6.2"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=24"
   },
-  "packageManager": "npm@10.7.0",
+  "packageManager": "npm@11.21.3",
   "dependencies": {
     "@emotion/css": "11.13.5",
     "@grafana/data": "^13.3.2",
@@ -81,7 +81,7 @@
     "e2e": "playwright test",
     "e2e:ui": "playwright test --ui",
     "server": "docker compose up --build",
-    "sign": "npx --yes @grafana/sign-plugin@3"
+    "sign": "npx --yes @grafana/sign-plugin@4"
   },
   "overrides": {
     "jest-environment-jsdom": {
@@ -107,10 +107,18 @@
       "minimatch": "^3.0.5"
     },
     "serialize-javascript": "^7.0.5",
-    "immutable": "^5.1.5"
+    "immutable": "^5.1.5",
+    "react-custom-scrollbars-2": {
+      "react": "$react",
+      "react-dom": "$react-dom"
+    },
+    "react-table": {
+      "react": "$react"
+    }
   },
   "_comments": {
     "overrides": "tr46: Upgraded from 3.0.0 to 4.0.0 to address: [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.",
-    "others": "security fixes for grafana plugin release via osv-scanner"
+    "others": "security fixes for grafana plugin release via osv-scanner",
+    "peerOverrides": "react-custom-scrollbars-2, react-table: dependencies of @grafana/ui whose peer dependencies end at React 18; overridden with the React version of the plugin to avoid the ERESOLVE warnings of npm"
   }
 }

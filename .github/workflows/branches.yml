@@ -23,9 +23,9 @@ jobs:
     if: &not-a-release-commit "${{ github.ref != 'refs/heads/main' || !startsWith(github.event.head_commit.message, 'chore(release): ') }}"
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       - name: Install go dependencies
@@ -36,7 +36,7 @@ jobs:
     if: *not-a-release-commit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # the only job saving node_modules to the cache, the other jobs of the workflow restore it
       - name: Node.js and node_modules
         uses: ./.github/actions/node-modules
@@ -47,7 +47,7 @@ jobs:
       - name: Build frontend
         run: make build-frontend
       - name: Upload frontend
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: plugin-frontend
           path: ./dist/
@@ -63,9 +63,9 @@ jobs:
         # mage targets of the Magefile.go (`mage -l`), the same platforms as `make build-backend-all`
         target: [build:linux, build:linuxARM64, build:linuxARM, build:windows, build:darwin, build:darwinARM64, freeBSD]
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Set up Go
-        uses: actions/setup-go@v6
+        uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
       - name: Install go build dependencies
@@ -76,7 +76,7 @@ jobs:
         id: artifact
         run: echo "name=plugin-executable-$(echo '${{ matrix.target }}' | tr ':' '-')" >> "$GITHUB_OUTPUT"
       - name: Upload binary
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.artifact.outputs.name }}
           path: ./dist/
@@ -88,20 +88,20 @@ jobs:
       - build-plugin-backend
     env:
       # job level, as the env of a step is not available in its own `if`
-      GRAFANA_API_KEY: ${{ secrets.GRAFANA_API_KEY }}
+      GRAFANA_ACCESS_POLICY_TOKEN: ${{ secrets.GRAFANA_API_KEY }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Use Node.js
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
       - name: Download plugin frontend
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: plugin-frontend
           path: ./dist/
       - name: Download plugin backend
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           pattern: plugin-executable-*
           merge-multiple: true
@@ -110,10 +110,10 @@ jobs:
         run: chmod +x ./dist/gpx_*
       # the e2e tests run the signed plugin in production mode (as installed by users) when the plugin can be signed
       - name: Sign plugin
-        if: ${{ env.GRAFANA_API_KEY != '' }}
+        if: ${{ env.GRAFANA_ACCESS_POLICY_TOKEN != '' }}
         run: npm run sign
       - name: Upload plugin
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: plugin
           path: ./dist/
@@ -127,7 +127,7 @@ jobs:
       - package-plugin
       - verify-release
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       # the validator runs in its Docker image (rate limits of the image pulls)
       - name: Login to DockerHub
         uses: docker/login-action@v4
@@ -135,7 +135,7 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Download plugin
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: plugin
           path: ./dist/
@@ -147,7 +147,7 @@ jobs:
     outputs:
       versions: ${{ steps.versions.outputs.versions }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Read the Grafana versions from the Makefile
         id: versions
         run: echo "versions=$(make -s print-e2e-grafana-versions)" >> "$GITHUB_OUTPUT"
@@ -164,14 +164,14 @@ jobs:
       matrix:
         grafana: ${{ fromJSON(needs.e2e-grafana-versions.outputs.versions) }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: End-to-end test setup
         uses: ./.github/actions/e2e-setup
         with:
           dockerhub-username: ${{ secrets.DOCKERHUB_USERNAME }}
           dockerhub-token: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Download plugin
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: plugin
           path: ./dist/
@@ -187,7 +187,7 @@ jobs:
       - name: Run E2E Tests
         run: make test-e2e-no-build E2E_GRAFANA_VERSIONS=${{ matrix.grafana }}
       - name: Upload Playwright test results
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-test-results-grafana-${{ matrix.grafana }}
@@ -214,13 +214,13 @@ jobs:
       release: ${{ steps.check.outputs.release }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
       # semantic-release runs with npx (scripts/semantic-release.sh), it does not need node_modules
       - name: Use Node.js
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
       - name: check
@@ -247,12 +247,12 @@ jobs:
       - validate-plugin
     steps:
       - name: Checkout
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           persist-credentials: false
       - name: Use Node.js
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version-file: .tool-versions
       # pushes the release commit and the tag with a personal access token, so the push triggers the release workflow
