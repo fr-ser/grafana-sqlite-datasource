@@ -57,7 +57,7 @@
     "webpack-virtual-modules": "^0.6.2"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=24"
   },
   "packageManager": "npm@10.7.0",
   "dependencies": {
@@ -81,7 +81,7 @@
     "e2e": "playwright test",
     "e2e:ui": "playwright test --ui",
     "server": "docker compose up --build",
-    "sign": "npx --yes @grafana/sign-plugin@3"
+    "sign": "npx --yes @grafana/sign-plugin@4"
   },
   "overrides": {
     "jest-environment-jsdom": {
