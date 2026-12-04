@@ -106,11 +106,8 @@ jobs:
         if: failure()
         with:
           name: playwright-report-grafana-${{ matrix.grafana }}
-          path: playwright-report/
+          path: test-results/
           retention-days: 7
-      - name: Debug Logs
-        if: ${{ failure() }}
-        run: docker compose logs grafana
   verify-release:
     if: "${{ github.ref != 'refs/heads/main' || !startsWith(github.event.head_commit.message, 'chore(release): ') }}"
     runs-on: ubuntu-latest

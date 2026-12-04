@@ -44,7 +44,7 @@ make teardown
 make test-backend    # gotestsum + golangci-lint for ./pkg/...
 make test-frontend   # jest (CI mode) + eslint + typecheck + typecheck against the oldest supported Grafana
 make test-e2e        # build backend for docker + frontend, then playwright tests
-make test-e2e-no-build  # playwright tests without rebuilding (all Grafana versions in E2E_GRAFANA_VERSIONS)
+make test-e2e-no-build  # playwright tests without rebuilding (all Grafana versions in E2E_GRAFANA_VERSIONS, in parallel via scripts/test-e2e.sh)
 make test-e2e-no-build E2E_GRAFANA_VERSIONS=latest  # playwright tests against a single Grafana version
 make test            # all of the above
 ```

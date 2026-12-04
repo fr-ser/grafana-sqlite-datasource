@@ -98,15 +98,9 @@ build: build-frontend build-backend-local build-backend-docker
 #: Run the end-to-end tests with Playwright after building the backend for docker
 test-e2e: build-backend-docker build-frontend test-e2e-no-build
 
-#: Run the end-to-end tests with Playwright without building the backend for docker. This can be helpful if the packages have already been built and signed
+#: Run the end-to-end tests with Playwright (all Grafana versions in parallel) without building the backend for docker. This can be helpful if the packages have already been built and signed
 test-e2e-no-build:
-	@set -e; for version in $(E2E_GRAFANA_VERSIONS); do \
-		echo; echo "### End-to-end tests against Grafana $$version"; \
-		docker compose rm --force --stop -v grafana; \
-		if [ "$$version" = "latest" ]; then GRAFANA_VERSION=$$version docker compose pull grafana; fi; \
-		GRAFANA_VERSION=$$version docker compose run --rm start-setup; \
-		GRAFANA_VERSION=$$version npx playwright test; \
-	done
+	./scripts/test-e2e.sh $(E2E_GRAFANA_VERSIONS)
 
 #: Print the Grafana versions of the end-to-end tests as a JSON array (used for the CI matrix)
 print-e2e-grafana-versions:

@@ -149,9 +149,6 @@ jobs:
         env:
           VERBOSE_TEST_OUTPUT: 1
         run: make test-e2e-no-build E2E_GRAFANA_VERSIONS=${{ matrix.grafana }}
-      - name: Debug Logs
-        if: ${{ failure() }}
-        run: docker compose logs grafana
   create-release:
     runs-on: ubuntu-latest
     permissions:

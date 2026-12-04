@@ -60,8 +60,9 @@ This is guarded by two checks:
   If it fails, use an older API or feature-detect the newer one, e.g.
   `const NewThing = (ui as any).NewThing; return NewThing ? <NewThing /> : <Fallback />;`
 - The end-to-end tests run against the Grafana versions in `E2E_GRAFANA_VERSIONS` in the `Makefile`
-  (the oldest supported version, older majors and `latest`). A single version can be tested with
-  `make test-e2e-no-build E2E_GRAFANA_VERSIONS=latest`.
+  (the oldest supported version, older majors and `latest`). All versions run in parallel
+  (`scripts/test-e2e.sh`), each in its own docker compose project on its own port (3000, 3001, ...).
+  A single version can be tested with `make test-e2e-no-build E2E_GRAFANA_VERSIONS=latest`.
 
 When raising the minimum Grafana version, update `grafanaDependency`, the `compat/` package versions and
 `E2E_GRAFANA_VERSIONS` together.

@@ -14,7 +14,7 @@ services:
       - './grafana_config/dashboards:/app/dashboards'
       - './dist:/var/lib/grafana/plugins/frser-sqlite-datasource'
     ports:
-      - 3000:3000
+      - ${GRAFANA_PORT:-3000}:3000
     depends_on:
       - postgres
   start-setup:
