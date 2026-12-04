@@ -138,3 +138,11 @@ On `main` only: `semantic-release` for automated versioning and tagging, also sk
 - **Shared action versions** — `actions/checkout`, `actions/setup-go`, `actions/setup-node`, `actions/upload-artifact`, `actions/download-artifact`, `docker/login-action` should be on the same version in both workflow files.
 
 When bumping any of these, grep all of the above files and update every occurrence together.
+
+## Git
+
+### Branch names
+
+Use branch names that describe the change, e.g. `ci/pin-semantic-release`, `fix/gap-filling-null-values` or `feat/attach-limit-setting`: `<type>/<short-kebab-case-summary>`, with the type from the conventional commits used for the commit messages (`feat`, `fix`, `ci`, `test`, `docs`, `chore`, ...).
+
+This applies in cloud / remote sessions too: do not keep a generated branch name (e.g. `claude/...` or `ccr-...` followed by a random id). Create a branch with a meaningful name before the first commit and push to that one.
