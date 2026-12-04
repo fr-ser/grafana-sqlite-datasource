@@ -92,7 +92,7 @@
     "jest-environment-jsdom": {
       "tr46": "4.0.0",
       "jsdom": {
-        "ws": "^8.21.0"
+        "ws": "^8.23.0"
       }
     },
     "underscore": "1.12.1",
