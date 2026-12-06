@@ -2,6 +2,9 @@ name: Security Scan
 
 on:
   workflow_dispatch:
+  # weekly, so new vulnerabilities of the dependencies show up without a manual run (results in the security tab)
+  schedule:
+    - cron: '17 4 * * 1'
 
 permissions:
   contents: read
