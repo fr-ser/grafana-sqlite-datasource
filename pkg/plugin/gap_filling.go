@@ -3,21 +3,26 @@ package plugin
 import (
 	"fmt"
 	"time"
-
-	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
 )
+
+// maxGapFilledRows limits the rows of a gap filled result. A small interval over a long time range
+// would otherwise create (practically) unlimited rows from a few rows of the database.
+const maxGapFilledRows = 1_000_000
 
 func fillGaps(columns []*sqlColumn, queryConfig *queryConfigStruct) error {
 	if queryConfig.FillValuesTimeColumnIndex == -1 {
 		return fmt.Errorf("no time column found to use for gap filling")
 	}
+	if queryConfig.FillInterval <= 0 {
+		return fmt.Errorf("the gap filling interval must be positive, got %d", queryConfig.FillInterval)
+	}
 
-	timeColumn := &columns[queryConfig.FillValuesTimeColumnIndex].TimeData
-	if len(*timeColumn) < 2 {
+	timeColumn := columns[queryConfig.FillValuesTimeColumnIndex].TimeData
+	if len(timeColumn) < 2 {
 		// gaps cannot be filled. This a not an error but a noop
 		return nil
 	}
-	if (*timeColumn)[0] == nil {
+	if timeColumn[0] == nil {
 		return fmt.Errorf("received NULL value in time column")
 	}
 
@@ -26,115 +31,87 @@ func fillGaps(columns []*sqlColumn, queryConfig *queryConfigStruct) error {
 		gapFilledColumns[idx] = &sqlColumn{Name: column.Name, Type: column.Type}
 	}
 
-	// subtract one interval to start the gap filling after the first value
-	currentRowTime := (*timeColumn)[0].Add(
-		time.Second * -1 * time.Duration(queryConfig.FillInterval),
-	)
+	interval := time.Second * time.Duration(queryConfig.FillInterval)
+	rowCount := 0
 
-	for idx, timeCell := range *timeColumn {
+	for idx, timeCell := range timeColumn {
 		if timeCell == nil {
 			return fmt.Errorf("received NULL value in time column")
 		}
-		if idx > 0 && (*timeColumn)[idx-1].After(*timeCell) {
-			return fmt.Errorf(
-				"received unordered time value. The time column needs to be sorted ascending",
-			)
-
-		}
-		currentRowTime = currentRowTime.Add(time.Second * time.Duration(queryConfig.FillInterval))
-
-		for currentRowTime.Before(*timeCell) {
-			err := addGapToColumns(
-				currentRowTime, gapFilledColumns, columns, *queryConfig, len(*timeColumn),
-			)
-			if err != nil {
-				return err
+		if idx > 0 {
+			previousTime := *timeColumn[idx-1]
+			if previousTime.After(*timeCell) {
+				return fmt.Errorf(
+					"received unordered time value. The time column needs to be sorted ascending",
+				)
 			}
-			currentRowTime = currentRowTime.Add(
-				time.Second * time.Duration(queryConfig.FillInterval),
-			)
+
+			for gapTime := previousTime.Add(interval); gapTime.Before(*timeCell); gapTime = gapTime.Add(interval) {
+				if rowCount >= maxGapFilledRows {
+					return fmt.Errorf(
+						"gap filling would create more than %d rows, use a larger interval or a smaller time range",
+						maxGapFilledRows,
+					)
+				}
+				addGapToColumns(gapTime, gapFilledColumns, queryConfig.FillValuesTimeColumnIndex)
+				rowCount++
+			}
 		}
 
-		err := addValueToColumns(idx, gapFilledColumns, columns, len(*timeColumn))
-		if err != nil {
-			return err
-		}
-		currentRowTime = *timeCell
+		addValueToColumns(idx, gapFilledColumns, columns)
+		rowCount++
 	}
 
-	for idx := range columns {
-		columns[idx] = gapFilledColumns[idx]
-	}
+	copy(columns, gapFilledColumns)
 	return nil
 }
 
-func addGapToColumns(
-	fillTime time.Time,
-	newColumns []*sqlColumn,
-	originalColumns []*sqlColumn,
-	queryConfig queryConfigStruct,
-	originalRowCount int,
-) error {
-	for columnIndex := range originalColumns {
-		if columnIndex == queryConfig.FillValuesTimeColumnIndex {
-			newColumns[columnIndex].TimeData = append(newColumns[columnIndex].TimeData, &fillTime)
+// addGapToColumns adds a row with the time of the gap in the time column and NULL in all others
+func addGapToColumns(fillTime time.Time, newColumns []*sqlColumn, timeColumnIndex int) {
+	for columnIndex, column := range newColumns {
+		if columnIndex == timeColumnIndex {
+			column.TimeData = append(column.TimeData, &fillTime)
 			continue
 		}
 
-		switch originalRowCount {
-		case len(originalColumns[columnIndex].StringData):
-			newColumns[columnIndex].StringData = append(newColumns[columnIndex].StringData, nil)
-		case len(originalColumns[columnIndex].FloatData):
-			newColumns[columnIndex].FloatData = append(newColumns[columnIndex].FloatData, nil)
-		case len(originalColumns[columnIndex].IntData):
-			newColumns[columnIndex].IntData = append(newColumns[columnIndex].IntData, nil)
-		case len(originalColumns[columnIndex].TimeData):
-			newColumns[columnIndex].TimeData = append(newColumns[columnIndex].TimeData, nil)
+		switch column.Type {
+		case "TIME":
+			column.TimeData = append(column.TimeData, nil)
+		case "INTEGER":
+			column.IntData = append(column.IntData, nil)
+		case "FLOAT":
+			column.FloatData = append(column.FloatData, nil)
+		case "STRING":
+			column.StringData = append(column.StringData, nil)
 		default:
-			log.DefaultLogger.Error(
-				"could not find column type to fill gap for", "rowCount", originalRowCount,
-			)
-			return fmt.Errorf("error filling gaps: undetermined gap row type")
+			// a column with only NULL values has no type yet and fills all data lists
+			column.TimeData = append(column.TimeData, nil)
+			column.IntData = append(column.IntData, nil)
+			column.FloatData = append(column.FloatData, nil)
+			column.StringData = append(column.StringData, nil)
 		}
-
 	}
-	return nil
 }
 
-func addValueToColumns(
-	rowIndex int, newColumns []*sqlColumn, originalColumns []*sqlColumn, originalRowCount int,
-) error {
-	for columnIndex := range originalColumns {
-		switch originalRowCount {
-		case len(originalColumns[columnIndex].StringData):
-			newColumns[columnIndex].StringData = append(
-				newColumns[columnIndex].StringData,
-				originalColumns[columnIndex].StringData[rowIndex],
-			)
-		case len(originalColumns[columnIndex].FloatData):
-			newColumns[columnIndex].FloatData = append(
-				newColumns[columnIndex].FloatData,
-				originalColumns[columnIndex].FloatData[rowIndex],
-			)
-		case len(originalColumns[columnIndex].IntData):
-			newColumns[columnIndex].IntData = append(
-				newColumns[columnIndex].IntData,
-				originalColumns[columnIndex].IntData[rowIndex],
-			)
-		case len(originalColumns[columnIndex].TimeData):
-			newColumns[columnIndex].TimeData = append(
-				newColumns[columnIndex].TimeData,
-				originalColumns[columnIndex].TimeData[rowIndex],
-			)
-		default:
-			log.DefaultLogger.Error(
-				"could not find column type to set value (gap filling) for",
-				"rowCount",
-				originalRowCount,
-			)
-			return fmt.Errorf("error filling gaps: undetermined value row type")
-		}
+// addValueToColumns adds the row at rowIndex of the original columns to the new columns
+func addValueToColumns(rowIndex int, newColumns []*sqlColumn, originalColumns []*sqlColumn) {
+	for columnIndex, original := range originalColumns {
+		column := newColumns[columnIndex]
 
+		switch column.Type {
+		case "TIME":
+			column.TimeData = append(column.TimeData, original.TimeData[rowIndex])
+		case "INTEGER":
+			column.IntData = append(column.IntData, original.IntData[rowIndex])
+		case "FLOAT":
+			column.FloatData = append(column.FloatData, original.FloatData[rowIndex])
+		case "STRING":
+			column.StringData = append(column.StringData, original.StringData[rowIndex])
+		default:
+			column.TimeData = append(column.TimeData, nil)
+			column.IntData = append(column.IntData, nil)
+			column.FloatData = append(column.FloatData, nil)
+			column.StringData = append(column.StringData, nil)
+		}
 	}
-	return nil
 }

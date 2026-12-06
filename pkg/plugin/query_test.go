@@ -216,8 +216,8 @@ func TestReplaceToAndFromVariables(t *testing.T) {
 	defer cleanup()
 
 	dataQuery := getDataQuery(queryModel{QueryText: "SELECT $__from AS a, $__to AS b"})
-	dataQuery.TimeRange.From = time.Unix(123, 0)
-	dataQuery.TimeRange.To = time.Unix(456, 0)
+	dataQuery.TimeRange.From = time.UnixMilli(123456)
+	dataQuery.TimeRange.To = time.UnixMilli(456789)
 
 	response := query(dataQuery, pluginConfig{Path: dbPath}, context.Background())
 	if response.Error != nil {
@@ -232,10 +232,10 @@ func TestReplaceToAndFromVariables(t *testing.T) {
 
 	expectedFrame := data.NewFrame(
 		"",
-		data.NewField("a", nil, []*int64{intPointer(123000)}),
-		data.NewField("b", nil, []*int64{intPointer(456000)}),
+		data.NewField("a", nil, []*int64{intPointer(123456)}),
+		data.NewField("b", nil, []*int64{intPointer(456789)}),
 	)
-	expectedFrame.Meta = &data.FrameMeta{ExecutedQueryString: "SELECT 123000 AS a, 456000 AS b"}
+	expectedFrame.Meta = &data.FrameMeta{ExecutedQueryString: "SELECT 123456 AS a, 456789 AS b"}
 
 	if diff := cmp.Diff(expectedFrame, response.Frames[0], cmpOption...); diff != "" {
 		t.Error(diff)

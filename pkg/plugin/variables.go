@@ -13,12 +13,12 @@ func replaceVariables(queryConfig *queryConfigStruct, dataQuery backend.DataQuer
 	queryConfig.FinalQuery = strings.ReplaceAll(
 		queryConfig.FinalQuery,
 		"$__from",
-		strconv.FormatInt(dataQuery.TimeRange.From.Unix()*1000, 10),
+		strconv.FormatInt(dataQuery.TimeRange.From.UnixMilli(), 10),
 	)
 	queryConfig.FinalQuery = strings.ReplaceAll(
 		queryConfig.FinalQuery,
 		"$__to",
-		strconv.FormatInt(dataQuery.TimeRange.To.Unix()*1000, 10),
+		strconv.FormatInt(dataQuery.TimeRange.To.UnixMilli(), 10),
 	)
 	return nil
 }

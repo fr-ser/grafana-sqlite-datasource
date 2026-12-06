@@ -3,6 +3,7 @@ package plugin
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/google/go-cmp/cmp"
 
@@ -189,6 +190,84 @@ func TestNullValuesCTE(t *testing.T) {
 		data.NewField("name", nil, []*string{strPointer("one"), strPointer("two"), nil}),
 	)
 	expectedFrame.Meta = &data.FrameMeta{ExecutedQueryString: baseQuery}
+
+	if diff := cmp.Diff(expectedFrame, response.Frames[0], cmpOption...); diff != "" {
+		t.Error(diff)
+	}
+}
+
+func TestDateTimeDeclaredColumns(t *testing.T) {
+	// the SQLite driver returns parsable text values of DATE, DATETIME and TIMESTAMP columns as time.Time
+	dbPath, cleanup := createTmpDB(`
+		CREATE TABLE test(id INTEGER, created DATETIME);
+		INSERT INTO test(id, created)
+		VALUES (1, '2020-01-01 10:00:00'), (2, '2020-01-01T10:10:00.5Z'), (3, NULL), (4, 1577873400);
+	`)
+	defer cleanup()
+
+	t.Run("as time column", func(t *testing.T) {
+		dataQuery := getDataQuery(queryModel{
+			QueryText: "SELECT created FROM test ORDER BY id", TimeColumns: []string{"created"},
+		})
+		response := query(dataQuery, pluginConfig{Path: dbPath}, context.Background())
+		if response.Error != nil {
+			t.Fatalf("Unexpected error - %s", response.Error)
+		}
+
+		expectedFrame := data.NewFrame(
+			"",
+			data.NewField("created", nil, []*time.Time{
+				timePointer(time.Date(2020, 1, 1, 10, 0, 0, 0, time.UTC)),
+				timePointer(time.Date(2020, 1, 1, 10, 10, 0, 500000000, time.UTC)),
+				nil,
+				timePointer(time.Date(2020, 1, 1, 10, 10, 0, 0, time.UTC)),
+			}),
+		)
+		expectedFrame.Meta = &data.FrameMeta{ExecutedQueryString: "SELECT created FROM test ORDER BY id"}
+
+		if diff := cmp.Diff(expectedFrame, response.Frames[0], cmpOption...); diff != "" {
+			t.Error(diff)
+		}
+	})
+
+	t.Run("as string column", func(t *testing.T) {
+		dataQuery := getDataQuery(queryModel{QueryText: "SELECT created FROM test WHERE id <= 3 ORDER BY id"})
+		response := query(dataQuery, pluginConfig{Path: dbPath}, context.Background())
+		if response.Error != nil {
+			t.Fatalf("Unexpected error - %s", response.Error)
+		}
+
+		expectedFrame := data.NewFrame(
+			"",
+			data.NewField("created", nil, []*string{
+				strPointer("2020-01-01T10:00:00Z"), strPointer("2020-01-01T10:10:00.5Z"), nil,
+			}),
+		)
+		expectedFrame.Meta = &data.FrameMeta{
+			ExecutedQueryString: "SELECT created FROM test WHERE id <= 3 ORDER BY id",
+		}
+
+		if diff := cmp.Diff(expectedFrame, response.Frames[0], cmpOption...); diff != "" {
+			t.Error(diff)
+		}
+	})
+}
+
+func TestFloatValuesInAStringColumnKeepTheirPrecision(t *testing.T) {
+	dbPath, cleanup := createTmpDB(`SELECT 1`)
+	defer cleanup()
+
+	queryText := "SELECT 'text' AS value UNION ALL SELECT 0.00000012345 UNION ALL SELECT 1.5"
+	response := query(getDataQuery(queryModel{QueryText: queryText}), pluginConfig{Path: dbPath}, context.Background())
+	if response.Error != nil {
+		t.Fatalf("Unexpected error - %s", response.Error)
+	}
+
+	expectedFrame := data.NewFrame(
+		"",
+		data.NewField("value", nil, []*string{strPointer("text"), strPointer("0.00000012345"), strPointer("1.5")}),
+	)
+	expectedFrame.Meta = &data.FrameMeta{ExecutedQueryString: queryText}
 
 	if diff := cmp.Diff(expectedFrame, response.Frames[0], cmpOption...); diff != "" {
 		t.Error(diff)
