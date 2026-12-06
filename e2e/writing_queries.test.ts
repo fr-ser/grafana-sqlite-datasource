@@ -39,8 +39,10 @@ test.describe('writing queries', () => {
       .locator(`xpath=//textarea[contains(@role, 'query-editor-input')][text()[contains(., "12121992")]]`)
       .waitFor({ timeout: 5_000 });
 
-    // fill() dispatches input/change events — needed for Grafana's auto-run on the legacy textarea
-    await page.locator('[role="query-editor-input"]').fill('SELECT 231992');
+    // the legacy editor runs the query on blur (not on every key stroke)
+    const legacyEditor = page.locator('[role="query-editor-input"]');
+    await legacyEditor.fill('SELECT 231992');
+    await legacyEditor.blur();
 
     // check that the query was executed with the new input
     await page.locator(exploreTableCell('231992')).first().waitFor({ timeout: 5_000 });
