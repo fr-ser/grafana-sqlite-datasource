@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import React from 'react';
 
 import { QueryEditor } from './QueryEditor';
+import { defaultQuery } from './types';
 
 // based on examples from the grafana repo
 // https://github.com/grafana/grafana/blob/467e375fe6c3de0309a69664b32301e22c0f5f7e/public/app/plugins/datasource/cloudwatch/components/MetricsQueryEditor/MetricsQueryEditor.test.tsx#L18
@@ -37,6 +38,7 @@ describe('QueryEditor', () => {
 
     expect(onRunQueryMock).toHaveBeenCalled();
     expect(onChangeMock).toHaveBeenLastCalledWith({
+      ...defaultQuery,
       queryType: 'time series',
     });
   });
@@ -52,6 +54,7 @@ describe('QueryEditor', () => {
 
     expect(onRunQueryMock).toHaveBeenCalled();
     expect(onChangeMock).toHaveBeenLastCalledWith({
+      ...defaultQuery,
       timeColumns: ['time', 'ts', 'test_column'],
     });
   });
@@ -64,7 +67,66 @@ describe('QueryEditor', () => {
 
     expect(onRunQueryMock).toHaveBeenCalled();
     expect(onChangeMock).toHaveBeenLastCalledWith({
+      ...defaultQuery,
       timeColumns: ['ts'],
     });
+  });
+
+  it('stores the default values of a new query without running it', () => {
+    render(queryEditor);
+
+    expect(onChangeMock).toHaveBeenCalledTimes(1);
+    expect(onChangeMock).toHaveBeenCalledWith(defaultQuery);
+    expect(onRunQueryMock).not.toHaveBeenCalled();
+  });
+
+  it('does not change the query of the props', () => {
+    const query = { refId: 'A', rawQueryText: 'SELECT 1' };
+    render(
+      <QueryEditor onChange={onChangeMock} onRunQuery={onRunQueryMock} query={query as any} datasource={null as any} />
+    );
+
+    expect(query).toStrictEqual({ refId: 'A', rawQueryText: 'SELECT 1' });
+    expect(onChangeMock).toHaveBeenCalledWith({ ...defaultQuery, refId: 'A', rawQueryText: 'SELECT 1' });
+  });
+
+  it('does not store the defaults of a complete query', () => {
+    render(
+      <QueryEditor
+        onChange={onChangeMock}
+        onRunQuery={onRunQueryMock}
+        query={{ ...defaultQuery, refId: 'A' } as any}
+        datasource={null as any}
+      />
+    );
+
+    expect(onChangeMock).not.toHaveBeenCalled();
+  });
+
+  it('runs the query of the legacy editor on blur, not on every key stroke', async () => {
+    const { findByRole } = render(
+      <QueryEditor
+        onChange={onChangeMock}
+        onRunQuery={onRunQueryMock}
+        query={{ ...defaultQuery, refId: 'A', rawQueryText: '' } as any}
+        datasource={null as any}
+      />
+    );
+    await userEvent.click(await findByRole('use-legacy-editor-switch'));
+
+    const textArea = await findByRole('query-editor-input');
+    fireEvent.change(textArea, { target: { value: 'SELECT 1' } });
+    fireEvent.change(textArea, { target: { value: 'SELECT 12' } });
+
+    expect(onChangeMock).toHaveBeenLastCalledWith({
+      ...defaultQuery,
+      refId: 'A',
+      rawQueryText: 'SELECT 12',
+      queryText: 'SELECT 12',
+    });
+    expect(onRunQueryMock).not.toHaveBeenCalled();
+
+    fireEvent.blur(textArea);
+    expect(onRunQueryMock).toHaveBeenCalledTimes(1);
   });
 });

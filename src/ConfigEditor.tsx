@@ -11,6 +11,25 @@ interface Props extends DataSourcePluginOptionsEditorProps<MyDataSourceOptions, 
 interface State {}
 
 export class ConfigEditor extends PureComponent<Props, State> {
+  componentDidMount() {
+    // set the default values of a new data source (in a single update, each update replaces all options)
+    const { onOptionsChange, options } = this.props;
+    const { jsonData } = options;
+    const defaults: Partial<MyDataSourceOptions> = {};
+    if (jsonData.pathPrefix === undefined) {
+      defaults.pathPrefix = 'file:';
+    }
+    if (jsonData.attachLimit === undefined) {
+      defaults.attachLimit = 0;
+    }
+    if (jsonData.pathOptions === undefined) {
+      defaults.pathOptions = '_pragma=query_only(1)';
+    }
+    if (Object.keys(defaults).length > 0) {
+      onOptionsChange({ ...options, jsonData: { ...jsonData, ...defaults } });
+    }
+  }
+
   onPathPrefixChange = (event: ChangeEvent<HTMLInputElement>) => {
     const { onOptionsChange, options } = this.props;
     const jsonData = {
@@ -68,26 +87,8 @@ export class ConfigEditor extends PureComponent<Props, State> {
   };
 
   render() {
-    const { options, onOptionsChange } = this.props;
+    const { options } = this.props;
     const { jsonData, secureJsonFields, secureJsonData } = options;
-    if (jsonData.pathPrefix === undefined) {
-      onOptionsChange({
-        ...options,
-        jsonData: { ...options.jsonData, pathPrefix: 'file:' },
-      });
-    }
-    if (jsonData.attachLimit === undefined) {
-      onOptionsChange({
-        ...options,
-        jsonData: { ...options.jsonData, attachLimit: 0 },
-      });
-    }
-    if (jsonData.pathOptions === undefined) {
-      onOptionsChange({
-        ...options,
-        jsonData: { ...options.jsonData, pathOptions: '_pragma=query_only(1)' },
-      });
-    }
 
     return (
       <div className="gf-form-group">
