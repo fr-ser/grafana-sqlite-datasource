@@ -8,6 +8,28 @@ The following changes are waiting for the next major release:
 
 - supporting only Grafana v10 onwards
 
+## [Unreleased]
+
+### Security
+
+- Open the database read-only (`mode=ro`) whenever the path options turn on `query_only` (the default). A query could turn off the `query_only` pragma itself (e.g. `PRAGMA query_only=0; DELETE FROM ...`) and write to the database.
+- Keep the path options (including the default `_pragma=query_only(1)`) when the path contains query parameters (e.g. `/data.db?cache=private`). They were appended with a second `?`, which made them part of the last parameter of the path.
+- Return an error for a grouping interval of `$__unixEpochGroupSeconds` that is not positive, instead of filling gaps endlessly until the plugin runs out of memory. Gap filling creates at most 1,000,000 rows.
+
+### Fixed
+
+- Time columns declared as `DATE`, `DATETIME` or `TIMESTAMP` no longer return only NULL values. Without being a time column, their values are returned as RFC3339 strings instead of the Go time format (e.g. `2020-01-01 10:00:00 +0000 UTC`).
+- `$__unixEpochGroupSeconds` supports arguments with parentheses and quotes, e.g. `$__unixEpochGroupSeconds(strftime('%s', date), 60)`.
+- Gap filling no longer returns an invalid result for a column with only NULL values.
+- Floating point numbers in text columns keep their precision (e.g. `0.00000012345` instead of `0.000000`).
+- `$__from` and `$__to` keep the milliseconds of the time range.
+- A negative attach limit (with `unsafe_allow_attach_limit_above_zero`) disables attaching instead of using the default limit of SQLite.
+- Query variables use the time range of the dashboard (for `$__from` and `$__to`).
+- Query variables work with the plain array field values of newer Grafana versions without relying on the deprecated `toArray`.
+- The legacy code editor runs the query on blur instead of on every key stroke, the code editor does not run an unchanged query on blur.
+- The query editor and the template variable replacement no longer modify the query object of the panel. The default values of a new query are stored once when the editor opens.
+- The data source configuration sets its default values in a single update when it opens, instead of several updates while rendering.
+
 ## [4.1.2] - 2026-12-04
 
 ### Changed

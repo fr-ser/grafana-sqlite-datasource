@@ -1,7 +1,7 @@
 import { QueryEditorProps, SelectableValue } from '@grafana/data';
 import { Alert, CodeEditor, Icon, InlineFormLabel, Select, Switch, TagsInput, TextArea } from '@grafana/ui';
 import defaults from 'lodash/defaults';
-import React, { ChangeEvent, useState } from 'react';
+import React, { ChangeEvent, useEffect, useState } from 'react';
 
 import { DataSource } from './DataSource';
 import { defaultQuery, MyDataSourceOptions, SQLiteQuery } from './types';
@@ -20,19 +20,46 @@ function calculateHeight(queryText: string): number {
 }
 
 export function QueryEditor(props: Props) {
-  function onQueryTextChange(value: string) {
-    const { onChange, query } = props;
+  // lodash defaults mutates its first argument, the query of the props must not be changed
+  const query: SQLiteQuery = defaults({}, props.query, defaultQuery);
+  const { rawQueryText, timeColumns } = query;
+  const [showHelp, setShowHelp] = useState(false);
+  const [useLegacyEditor, setUseLegacyEditor] = useState(false);
+
+  // store the default values of a new query (e.g. the default query text shown in the editor)
+  const isMissingDefaults = (Object.keys(defaultQuery) as Array<keyof SQLiteQuery>).some(
+    (key) => props.query?.[key] === undefined
+  );
+  useEffect(() => {
+    if (isMissingDefaults) {
+      props.onChange(query);
+    }
+    // only on mount, the defaults do not change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function onQueryTextChange(value: string, runQuery = true) {
+    const { onChange } = props;
     onChange({
       ...query,
       rawQueryText: value,
       queryText: value,
     });
 
-    props.onRunQuery();
+    if (runQuery) {
+      props.onRunQuery();
+    }
+  }
+
+  function onCodeEditorBlur(value: string) {
+    // a blur without a change does not run the query again
+    if (value !== rawQueryText) {
+      onQueryTextChange(value);
+    }
   }
 
   function onQueryTypeChange(value: SelectableValue<string>) {
-    const { onChange, query } = props;
+    const { onChange } = props;
     onChange({
       ...query,
       queryType: value.value || 'table',
@@ -42,7 +69,7 @@ export function QueryEditor(props: Props) {
   }
 
   function onUpdateColumnTypes(columnKey: string, columns: string[]) {
-    const { onChange, query } = props;
+    const { onChange } = props;
     onChange({
       ...query,
       [columnKey]: columns,
@@ -50,11 +77,6 @@ export function QueryEditor(props: Props) {
 
     props.onRunQuery();
   }
-
-  const query = defaults(props.query, defaultQuery);
-  const { rawQueryText, timeColumns } = query;
-  const [showHelp, setShowHelp] = useState(false);
-  const [useLegacyEditor, setUseLegacyEditor] = useState(false);
 
   const options: Array<SelectableValue<string>> = [
     { label: 'Table', value: 'table' },
@@ -71,15 +93,15 @@ export function QueryEditor(props: Props) {
             role="query-editor-input"
             value={rawQueryText}
             onBlur={() => props.onRunQuery()}
-            onChange={(event: ChangeEvent<HTMLTextAreaElement>) => onQueryTextChange(event.target.value)}
+            onChange={(event: ChangeEvent<HTMLTextAreaElement>) => onQueryTextChange(event.target.value, false)}
           />
         </div>
       ) : (
         <CodeEditor
           height={calculateHeight(rawQueryText)}
           value={rawQueryText}
-          onBlur={onQueryTextChange}
-          onSave={onQueryTextChange}
+          onBlur={onCodeEditorBlur}
+          onSave={(value: string) => onQueryTextChange(value)}
           language="sql"
           showMiniMap={false}
         />

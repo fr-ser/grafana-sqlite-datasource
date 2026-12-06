@@ -77,6 +77,7 @@ func addTransformedRow(rows *sql.Rows, columns []*sqlColumn) (err error) {
 		var intV int64
 		var floatV float64
 		var stringV string
+		var timeV time.Time
 		valueType := ""
 
 		switch v := values[i].(type) {
@@ -104,6 +105,11 @@ func addTransformedRow(rows *sql.Rows, columns []*sqlColumn) (err error) {
 		case string:
 			valueType = "STRING"
 			stringV = v
+		case time.Time:
+			// the SQLite driver returns text values of columns declared as DATE, DATETIME or TIMESTAMP
+			// as time.Time (if they can be parsed)
+			valueType = "TIME"
+			timeV = v
 		case nil:
 			valueType = "NULL"
 		default:
@@ -118,7 +124,8 @@ func addTransformedRow(rows *sql.Rows, columns []*sqlColumn) (err error) {
 		if column.Type == "UNKNOWN" && valueType != "NULL" {
 			// we need to decide on a type for the column as we need to
 			// fill a typed list later. Multiple types are not allowed
-			if valueType == "UNKNOWN" {
+			if valueType == "UNKNOWN" || valueType == "TIME" {
+				// time values are only formatted as time for the configured time columns
 				column.Type = "STRING"
 			} else {
 				column.Type = valueType
@@ -131,7 +138,9 @@ func addTransformedRow(rows *sql.Rows, columns []*sqlColumn) (err error) {
 		if column.Type == "TIME" {
 			var value time.Time
 
-			if valueType == "INTEGER" {
+			if valueType == "TIME" {
+				value = timeV
+			} else if valueType == "INTEGER" {
 				value = time.Unix(intV, 0)
 			} else if valueType == "FLOAT" {
 				seconds, milliseconds := math.Modf(floatV)
@@ -169,6 +178,8 @@ func addTransformedRow(rows *sql.Rows, columns []*sqlColumn) (err error) {
 				value = intV
 			case "FLOAT":
 				value = int64(floatV)
+			case "TIME":
+				value = timeV.Unix()
 			default:
 				value, err = strconv.ParseInt(string(stringV), 10, 64)
 				if err != nil {
@@ -193,6 +204,8 @@ func addTransformedRow(rows *sql.Rows, columns []*sqlColumn) (err error) {
 				value = floatV
 			case "INTEGER":
 				value = float64(intV)
+			case "TIME":
+				value = float64(timeV.UnixNano()) / float64(time.Second)
 			default:
 				value, err = strconv.ParseFloat(string(stringV), 64)
 
@@ -217,7 +230,9 @@ func addTransformedRow(rows *sql.Rows, columns []*sqlColumn) (err error) {
 			case "INTEGER":
 				value = fmt.Sprintf("%d", intV)
 			case "FLOAT":
-				value = fmt.Sprintf("%f", floatV)
+				value = strconv.FormatFloat(floatV, 'f', -1, 64)
+			case "TIME":
+				value = timeV.Format(time.RFC3339Nano)
 			default:
 				value = fmt.Sprintf("%v", values[i])
 			}
@@ -244,7 +259,7 @@ func addTransformedRow(rows *sql.Rows, columns []*sqlColumn) (err error) {
 func fetchData(
 	config pluginConfig, queryConfig *queryConfigStruct, ctx context.Context,
 ) (columns []*sqlColumn, err error) {
-	db, err := sql.Open("sqlite", config.PathPrefix+config.Path+"?"+config.PathOptions)
+	db, err := sql.Open("sqlite", buildDSN(config.PathPrefix, config.Path, config.PathOptions))
 	if err != nil {
 		log.DefaultLogger.Error("Could not open database", "err", err)
 		return columns, err
@@ -269,7 +284,8 @@ func fetchData(
 	if config.AttachLimit != nil && os.Getenv("GF_PLUGIN_UNSAFE_ALLOW_ATTACH_LIMIT_ABOVE_ZERO") == "true" {
 		// https://www.sqlite.org/c3ref/c_limit_attached.html#sqlitelimitattached
 		// #define SQLITE_LIMIT_ATTACHED                  7
-		_, err = sqlite.Limit(conn, 7, int(*config.AttachLimit))
+		// a negative value would keep the default limit of SQLite (10) instead of disabling attaching
+		_, err = sqlite.Limit(conn, 7, int(max(*config.AttachLimit, 0)))
 	} else {
 		_, err = sqlite.Limit(conn, 7, 0)
 	}
@@ -287,7 +303,7 @@ func fetchData(
 	}
 	defer func() {
 		if err := rows.Close(); err != nil {
-			log.DefaultLogger.Error("Error closing connection", "err", err)
+			log.DefaultLogger.Error("Error closing rows", "err", err)
 		}
 	}()
 
@@ -511,7 +527,7 @@ func query(dataQuery backend.DataQuery, config pluginConfig, ctx context.Context
 
 func fieldHasOnlyNulls(field *data.Field) bool {
 	for row := 0; row < field.Len(); row++ {
-		if _, isNil := field.ConcreteAt(row); isNil {
+		if _, isNotNull := field.ConcreteAt(row); isNotNull {
 			return false
 		}
 	}

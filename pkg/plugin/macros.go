@@ -9,41 +9,89 @@ import (
 	"github.com/grafana/grafana-plugin-sdk-go/backend/log"
 )
 
-const macroRegex = `\$__([_a-zA-Z0-9]+)\(([^\)]*)\)`
+// macroStartRegex matches the start of a macro call up to its opening parenthesis, e.g. "$__name(".
+// The arguments are parsed by parseMacroArguments, as they can contain parentheses themselves.
+var macroStartRegex = regexp.MustCompile(`\$__([_a-zA-Z0-9]+)\(`)
+
+// parseMacroArguments parses the comma separated arguments of a macro, starting right after its
+// opening parenthesis. Commas and parentheses inside nested parentheses or quotes ('...', "...",
+// `...`, [...]) do not end an argument. It returns the arguments and the index right after the
+// closing parenthesis, or ok == false if the parenthesis is not closed.
+func parseMacroArguments(query string, start int) (arguments []string, end int, ok bool) {
+	depth := 0
+	argumentStart := start
+
+	for i := start; i < len(query); i++ {
+		switch char := query[i]; char {
+		case '\'', '"', '`', '[':
+			closing := char
+			if char == '[' {
+				closing = ']'
+			}
+			// skip to the closing quote (a doubled quote is an escaped quote and is skipped as well)
+			closingIndex := strings.IndexByte(query[i+1:], closing)
+			if closingIndex == -1 {
+				return nil, 0, false
+			}
+			i += closingIndex + 1
+		case '(':
+			depth++
+		case ')':
+			if depth == 0 {
+				arguments = append(arguments, query[argumentStart:i])
+				return arguments, i + 1, true
+			}
+			depth--
+		case ',':
+			if depth == 0 {
+				arguments = append(arguments, query[argumentStart:i])
+				argumentStart = i + 1
+			}
+		}
+	}
+
+	return nil, 0, false
+}
 
 func applyMacros(queryConfig *queryConfigStruct) error {
-	compiledRegex, err := regexp.Compile(macroRegex)
-	if err != nil {
-		log.DefaultLogger.Error("Could create macro regex", "err", err)
-		return err
-	}
-
-	newQuery := ""
+	query := queryConfig.FinalQuery
+	var newQuery strings.Builder
 	lastReplacedIndex := 0
+	searchIndex := 0
 
-	for _, match := range compiledRegex.FindAllSubmatchIndex([]byte(queryConfig.FinalQuery), -1) {
-		groups := []string{}
+	for {
+		match := macroStartRegex.FindStringSubmatchIndex(query[searchIndex:])
+		if match == nil {
+			break
+		}
+		macroStart := searchIndex + match[0]
+		argumentsStart := searchIndex + match[1]
+		macroName := query[searchIndex+match[2] : searchIndex+match[3]]
 
-		for i := 0; i < len(match); i += 2 {
-			groups = append(groups, queryConfig.FinalQuery[match[i]:match[i+1]])
+		if macroName != "unixEpochGroupSeconds" {
+			// not a macro of this plugin, keep it as it is
+			searchIndex = argumentsStart
+			continue
 		}
 
-		var replacedString string
-		switch groups[1] {
-		case "unixEpochGroupSeconds":
-			replacedString, err = unixEpochGroupSeconds(queryConfig, strings.Split(groups[2], ","))
-			if err != nil {
-				return err
-			}
-		default:
-			replacedString = groups[0]
+		arguments, macroEnd, ok := parseMacroArguments(query, argumentsStart)
+		if !ok {
+			return fmt.Errorf("missing closing parenthesis for the macro %s", macroName)
 		}
 
-		newQuery += queryConfig.FinalQuery[lastReplacedIndex:match[0]] + replacedString
-		lastReplacedIndex = match[1]
+		replacedString, err := unixEpochGroupSeconds(queryConfig, arguments)
+		if err != nil {
+			return err
+		}
+
+		newQuery.WriteString(query[lastReplacedIndex:macroStart])
+		newQuery.WriteString(replacedString)
+		lastReplacedIndex = macroEnd
+		searchIndex = macroEnd
 	}
 
-	queryConfig.FinalQuery = newQuery + queryConfig.FinalQuery[lastReplacedIndex:]
+	newQuery.WriteString(query[lastReplacedIndex:])
+	queryConfig.FinalQuery = newQuery.String()
 
 	return nil
 }
@@ -55,7 +103,7 @@ func unixEpochGroupSeconds(queryConfig *queryConfigStruct, arguments []string) (
 		)
 	}
 	var err error
-	queryConfig.FillInterval, err = strconv.Atoi(strings.Trim(arguments[1], " "))
+	queryConfig.FillInterval, err = strconv.Atoi(strings.TrimSpace(arguments[1]))
 	if err != nil {
 		log.DefaultLogger.Error(
 			"Could not convert grouping interval to an integer",
@@ -68,10 +116,16 @@ func unixEpochGroupSeconds(queryConfig *queryConfigStruct, arguments []string) (
 			"could not convert '%s' to an integer grouping interval", arguments[1],
 		)
 	}
+	if queryConfig.FillInterval <= 0 {
+		return "", fmt.Errorf(
+			"the grouping interval of unixEpochGroupSeconds must be a positive number of seconds, got %d",
+			queryConfig.FillInterval,
+		)
+	}
 
 	// the gap filling value
 	if len(arguments) == 3 {
-		if strings.ToLower(strings.Trim(arguments[2], " ")) != "null" {
+		if strings.ToLower(strings.TrimSpace(arguments[2])) != "null" {
 			return "", fmt.Errorf("unsupported gap filling value of: `%s`", arguments[2])
 		}
 		queryConfig.ShouldFillValues = true
@@ -79,7 +133,7 @@ func unixEpochGroupSeconds(queryConfig *queryConfigStruct, arguments []string) (
 
 	return fmt.Sprintf(
 		"cast((%s / %d) as int) * %d",
-		arguments[0],
+		strings.TrimSpace(arguments[0]),
 		queryConfig.FillInterval,
 		queryConfig.FillInterval,
 	), nil

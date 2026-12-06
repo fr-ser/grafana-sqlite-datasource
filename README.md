@@ -37,6 +37,18 @@ A **user with read only permissions** on the database can use the attach feature
 
 To prevent such behavior the attach limit is set to 0 by default and can only be increased when setting the `unsafe_allow_attach_limit_above_zero` ([see below for more information](#configuration)) at plugin level.
 
+### Read-Only Access
+
+By default the plugin adds `_pragma=query_only(1)` to the path options. Whenever the path options turn
+on `query_only`, the plugin also opens the database read-only (`mode=ro`), as the `query_only` pragma
+alone could be turned off again by a query (e.g. `PRAGMA query_only=0; DELETE FROM ...`).
+With `mode=ro` no query can write to the database.
+
+Only a **user with permissions to edit the data source configuration** can allow writing queries by
+turning off `query_only` in the path options (e.g. `_pragma=query_only(0)`). The plugin setting
+`unsafe_disable_query_only_path_option` ([see below for more information](#configuration)) turns off
+the default for all data sources.
+
 ### Access to The Grafana Internal SQLite Database
 
 Grafana itself can run with an SQLite database as a data storage.
@@ -71,6 +83,10 @@ of the value in the column, that should be formatted as "time":
    e.g. `"2006-01-02T15:04:05Z07:00"`. Edge cases might occur and the parsing library used is the
    source of truth here: <https://golang.org/pkg/time/#pkg-constants>.
 
+Text values of columns declared as `DATE`, `DATETIME` or `TIMESTAMP` (e.g. `2006-01-02 15:04:05`)
+are parsed by the SQLite driver and can be used as a time column as well. If such a column is not
+configured as a time column, its values are returned as RFC3339 strings.
+
 Timestamps stored as unix epoch should work out of the box, but the string formatting might require
 adjusting your current format. The below example shows how to convert a "date" column to a parsable
 timestamp:
@@ -99,6 +115,9 @@ Example: `$__unixEpochGroupSeconds("time", 10)`
 Will be replaced by an expression usable in GROUP BY clause. For example:
 `cast(("time" / 10) as int) * 10`
 
+The interval needs to be a positive number of seconds. The first argument can be any expression,
+e.g. `$__unixEpochGroupSeconds(strftime('%s', date), 60)`.
+
 ### $\_\_unixEpochGroupSeconds(unixEpochColumnName, intervalInSeconds, NULL)
 
 Example: `$__unixEpochGroupSeconds(timestamp, 10, NULL)`
@@ -109,6 +128,9 @@ will be added for Grafana and `NULL` will be used as value.
 In case multiple time columns are provided the first one is chosen as the column to determine the
 gap filling. "First" in this context means first in the SELECT statement. This column needs to have
 no NULL values and must be sorted in ascending order.
+
+The gap filling creates at most 1,000,000 rows. For more rows the query fails with an error,
+which can be solved with a larger interval or a smaller time range.
 
 ## Alerting
 
