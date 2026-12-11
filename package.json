@@ -15,15 +15,14 @@
     "@swc/helpers": "^0.5.15",
     "@swc/jest": "^0.2.37",
     "@testing-library/dom": "^10.4.2",
-    "@testing-library/jest-dom": "6.9.1",
+    "@testing-library/jest-dom": "^6.10.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.4.3",
     "@types/jest": "^29.5.0",
     "@types/lodash": "^4.14.194",
-    "@types/node": "^20.8.7",
+    "@types/node": "^24.0.0",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
-    "@types/testing-library__jest-dom": "5.14.9",
     "@typescript-eslint/eslint-plugin": "^8.3.0",
     "@typescript-eslint/parser": "^8.3.0",
     "copy-webpack-plugin": "^11.0.0",
@@ -35,24 +34,24 @@
     "eslint-plugin-react-hooks": "^4.6.0",
     "eslint-webpack-plugin": "^4.0.1",
     "fork-ts-checker-webpack-plugin": "^8.0.0",
-    "glob": "^10.2.7",
-    "identity-obj-proxy": "3.0.0",
+    "identity-obj-proxy": "^3.0.0",
     "imports-loader": "^5.0.0",
     "jest": "^29.5.0",
     "jest-environment-jsdom": "^29.5.0",
     "prettier": "^2.8.7",
     "replace-in-file-webpack-plugin": "^1.0.6",
-    "sass": "1.98.0",
-    "sass-loader": "13.3.1",
-    "style-loader": "3.3.3",
+    "sass": "^1.109.0",
+    "sass-loader": "^13.3.3",
+    "style-loader": "^3.3.4",
     "swc-loader": "^0.2.3",
     "terser-webpack-plugin": "^5.3.10",
     "ts-node": "^10.9.2",
     "tsconfig-paths": "^4.2.0",
-    "typescript": "5.5.4",
+    "typescript": "^5.9.3",
     "webpack": "^5.94.0",
     "webpack-cli": "^5.1.4",
     "webpack-livereload-plugin": "^3.0.2",
+    "webpack-merge": "^6.0.1",
     "webpack-subresource-integrity": "^5.1.0",
     "webpack-virtual-modules": "^0.6.2"
   },
@@ -61,17 +60,16 @@
   },
   "packageManager": "npm@11.21.3",
   "dependencies": {
-    "@emotion/css": "11.13.5",
     "@grafana/data": "^13.3.2",
     "@grafana/runtime": "^13.3.2",
     "@grafana/schema": "^13.3.2",
     "@grafana/ui": "^13.3.2",
-    "react": "19.2.0",
-    "react-dom": "19.2.0"
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
   },
   "scripts": {
-    "build": "webpack -c ./.config/webpack/webpack.config.ts --env production",
-    "dev": "webpack -w -c ./.config/webpack/webpack.config.ts --env development",
+    "build": "webpack -c ./webpack.config.ts --env production",
+    "dev": "webpack -w -c ./webpack.config.ts --env development",
     "test": "jest --watch --onlyChanged",
     "test:ci": "jest --passWithNoTests --maxWorkers 4",
     "typecheck": "tsc --noEmit",
@@ -85,29 +83,9 @@
   },
   "overrides": {
     "jest-environment-jsdom": {
-      "tr46": "4.0.0",
-      "jsdom": {
-        "ws": "^8.23.0"
-      }
-    },
-    "underscore": "1.12.1",
-    "streamroller": {
-      "debug": "^2.6.9"
-    },
-    "test-exclude": {
-      "minimatch": "^3.0.5"
-    },
-    "glob": {
-      "minimatch": "^3.0.5"
-    },
-    "fork-ts-checker-webpack-plugin": {
-      "minimatch": "^3.0.5"
-    },
-    "mocha": {
-      "minimatch": "^3.0.5"
+      "tr46": "4.0.0"
     },
     "serialize-javascript": "^7.0.5",
-    "immutable": "^5.1.5",
     "react-custom-scrollbars-2": {
       "react": "$react",
       "react-dom": "$react-dom"
@@ -117,8 +95,6 @@
     }
   },
   "_comments": {
-    "overrides": "tr46: Upgraded from 3.0.0 to 4.0.0 to address: [DEP0040] DeprecationWarning: The `punycode` module is deprecated. Please use a userland alternative instead.",
-    "others": "security fixes for grafana plugin release via osv-scanner",
-    "peerOverrides": "react-custom-scrollbars-2, react-table: dependencies of @grafana/ui whose peer dependencies end at React 18; overridden with the React version of the plugin to avoid the ERESOLVE warnings of npm"
+    "overrides": "The reasons for the overrides and exact versions are documented in DEVELOPMENT.md (Dependency versions)"
   }
 }

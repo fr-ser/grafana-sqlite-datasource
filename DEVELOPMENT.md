@@ -58,6 +58,10 @@ This is guarded by two checks:
 - The [end-to-end tests](#end-to-end-tests-with-playwright) run against the Grafana versions in
   `E2E_GRAFANA_VERSIONS` in the `Makefile` (the oldest supported version, older majors and `latest`).
 
+The bundle is compiled to ES2015 (`target` of the swc-loader in `.config/webpack/webpack.config.ts` and of webpack and
+its minifier in `webpack.config.ts`), so it does not contain newer syntax than the browsers of old Grafana versions
+support.
+
 When raising the minimum Grafana version, update `grafanaDependency`, the `compat/` package versions and
 `E2E_GRAFANA_VERSIONS` together.
 
@@ -129,6 +133,27 @@ Tips:
   (`npx playwright show-trace <trace.zip>`). CI uploads `test-results/` of failed versions as the
   `playwright-test-results-grafana-<version>` artifact.
 - `VERBOSE_TEST_OUTPUT=1` prints the page HTML when a test fails (see `logHTMLOnFailure` in `e2e/helpers.ts`).
+
+## Dependency versions
+
+Dependencies are kept on their latest versions, except for the constraints below. Remove a constraint (and its
+entry here) once its reason no longer applies.
+
+| Constraint                                                                                          | Reason                                                                                                                                                                                                                       |
+| --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Go 1.26 (`go.mod`, `.tool-versions`), therefore `github.com/grafana/grafana-plugin-sdk-go` v0.302.x | Go 1.27 requires macOS 13 ([release notes](https://go.dev/doc/go1.27#darwin)). The plugin binary runs next to Grafana, and Grafana up to 12.x (built with Go 1.26) runs on macOS 12. SDK v0.303.0 and later require Go 1.27. |
+| `react` / `react-dom`: exact version                                                                | The React version of the latest Grafana release (`package.json` of [grafana/grafana](https://github.com/grafana/grafana)). React is provided by Grafana (webpack external), the version is only used for types and tests.    |
+| `typescript`: 5.x                                                                                   | TypeScript 6 fails on the deprecated `baseUrl` of the scaffold's `.config/tsconfig.json`, TypeScript 7 is not supported by typescript-eslint 8.                                                                              |
+| `compat/grafana-7.2`: exact versions                                                                | The packages of the oldest supported Grafana version, see [Grafana version compatibility](#grafana-version-compatibility).                                                                                                   |
+| `overrides` → `jest-environment-jsdom` → `tr46` 4                                                   | jsdom 20 (of jest-environment-jsdom 29) uses `tr46` 3, which imports the deprecated `punycode` module of Node.js (`DEP0040` warnings). Not needed with jest-environment-jsdom 30.                                            |
+| `overrides` → `serialize-javascript` 7                                                              | `copy-webpack-plugin` 11 depends on `serialize-javascript` 6, which has a high severity vulnerability (fails the [plugin validator](#grafana-plugin-validator)).                                                             |
+| `overrides` → `react-custom-scrollbars-2`, `react-table` → `react`                                  | Dependencies of `@grafana/ui` whose peer dependencies end at React 18: overridden with the React version of the plugin to avoid the `ERESOLVE` warnings of npm.                                                              |
+| `GOLANGCI_LINT_VERSION` (`Makefile`)                                                                | Pinned for reproducible lint results in CI and locally; update it manually.                                                                                                                                                  |
+| Pinned GitHub Actions and tools of `scripts/semantic-release.sh`                                    | Updated manually, see [AGENTS.md](AGENTS.md#ci).                                                                                                                                                                             |
+
+To check for updates of the direct dependencies:
+`go list -m -u -f '{{if and .Update (not .Indirect)}}{{.Path}} {{.Version}} -> {{.Update.Version}}{{end}}' all`
+and `npm outdated`.
 
 ## Release process
 
