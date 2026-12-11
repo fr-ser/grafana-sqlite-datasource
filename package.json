@@ -93,8 +93,5 @@
     "react-table": {
       "react": "$react"
     }
-  },
-  "_comments": {
-    "overrides": "The reasons for the overrides and exact versions are documented in DEVELOPMENT.md (Dependency versions)"
   }
 }
