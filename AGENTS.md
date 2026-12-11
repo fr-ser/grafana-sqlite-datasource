@@ -65,6 +65,7 @@ Frontend code must only use `@grafana/*` APIs of the oldest supported Grafana (`
 - **Makefile** — task runner; detects OS/arch for binary naming (`dist/gpx_sqlite-datasource_{os}_{arch}`).
 - **Magefile.go** — `build-backend-all`: the SDK's `BuildAll` (linux/arm as ARMv6 via a before-build callback) and `freeBSD`. Single platforms: `mage build:linux`, `mage freeBSD`, ... (`mage -l`).
 - **Webpack** — `webpack.config.ts` extends `.config/webpack/webpack.config.ts` (Grafana plugin scaffold) with the ES2015 `target`.
+- **Plugin scaffold** — `.config/` (create-plugin, do not edit; extended by the root config files). Update it as described in [DEVELOPMENT.md](DEVELOPMENT.md#plugin-scaffold).
 
 ## CI
 

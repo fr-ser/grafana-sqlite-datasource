@@ -143,10 +143,10 @@ entry here) once its reason no longer applies.
 | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Go 1.26 (`go.mod`, `.tool-versions`), therefore `github.com/grafana/grafana-plugin-sdk-go` v0.302.x | Go 1.27 requires macOS 13 ([release notes](https://go.dev/doc/go1.27#darwin)). The plugin binary runs next to Grafana, and Grafana up to 12.x (built with Go 1.26) runs on macOS 12. SDK v0.303.0 and later require Go 1.27. |
 | `react` / `react-dom`: exact version                                                                | The React version of the latest Grafana release (`package.json` of [grafana/grafana](https://github.com/grafana/grafana)). React is provided by Grafana (webpack external), the version is only used for types and tests.    |
-| `typescript`: 5.x                                                                                   | TypeScript 6 fails on the deprecated `baseUrl` of the scaffold's `.config/tsconfig.json`, TypeScript 7 is not supported by typescript-eslint 8.                                                                              |
+| `typescript`: 6.0.x                                                                                 | typescript-eslint 8 supports TypeScript < 6.1.                                                                                                                                                                               |
+| `eslint`: 9                                                                                         | `eslint-plugin-react` (of `@grafana/eslint-config`) does not support ESLint 10.                                                                                                                                              |
+| `@types/node`: the major version of Node.js                                                         | The Node.js version of `.tool-versions` and `engines.node`.                                                                                                                                                                  |
 | `compat/grafana-7.2`: exact versions                                                                | The packages of the oldest supported Grafana version, see [Grafana version compatibility](#grafana-version-compatibility).                                                                                                   |
-| `overrides` → `jest-environment-jsdom` → `tr46` 4                                                   | jsdom 20 (of jest-environment-jsdom 29) uses `tr46` 3, which imports the deprecated `punycode` module of Node.js (`DEP0040` warnings). Not needed with jest-environment-jsdom 30.                                            |
-| `overrides` → `serialize-javascript` 7                                                              | `copy-webpack-plugin` 11 depends on `serialize-javascript` 6, which has a high severity vulnerability (fails the [plugin validator](#grafana-plugin-validator)).                                                             |
 | `overrides` → `react-custom-scrollbars-2`, `react-table` → `react`                                  | Dependencies of `@grafana/ui` whose peer dependencies end at React 18: overridden with the React version of the plugin to avoid the `ERESOLVE` warnings of npm.                                                              |
 | `GOLANGCI_LINT_VERSION` (`Makefile`)                                                                | Pinned for reproducible lint results in CI and locally; update it manually.                                                                                                                                                  |
 | Pinned GitHub Actions and tools of `scripts/semantic-release.sh`                                    | Updated manually, see [AGENTS.md](AGENTS.md#ci).                                                                                                                                                                             |
@@ -154,6 +154,24 @@ entry here) once its reason no longer applies.
 To check for updates of the direct dependencies:
 `go list -m -u -f '{{if and .Update (not .Indirect)}}{{.Path}} {{.Version}} -> {{.Update.Version}}{{end}}' all`
 and `npm outdated`.
+
+## Plugin scaffold
+
+The frontend build and test configuration in `.config/` comes from Grafana's
+[create-plugin](https://grafana.com/developers/plugin-tools/) (version in `.config/.cprc.json`). It is extended, not
+edited, by the files in the root (`webpack.config.ts`, `jest.config.js`, `tsconfig.json`, `eslint.config.mjs`,
+`.prettierrc.js`). Update it with:
+
+```sh
+npx @grafana/create-plugin@latest update
+```
+
+and review the changes, as the update does not know about the constraints of this repository:
+
+- it updates `go.mod` to the latest `grafana-plugin-sdk-go` (and Go): keep the [Go constraint](#dependency-versions)
+- it changes the `build` and `dev` scripts back to `.config/webpack/webpack.config.ts`: keep `./webpack.config.ts`
+- it adds dependencies this plugin does not use (e.g. `@emotion/css`, `@grafana/i18n`, `@grafana/plugin-e2e`, `semver`)
+- it does not update the other devDependencies: compare them with the `package.json` template of create-plugin
 
 ## Release process
 
