@@ -64,7 +64,8 @@ Frontend code must only use `@grafana/*` APIs of the oldest supported Grafana (`
 
 - **Makefile** — task runner; detects OS/arch for binary naming (`dist/gpx_sqlite-datasource_{os}_{arch}`).
 - **Magefile.go** — `build-backend-all`: the SDK's `BuildAll` (linux/arm as ARMv6 via a before-build callback) and `freeBSD`. Single platforms: `mage build:linux`, `mage freeBSD`, ... (`mage -l`).
-- **Webpack** — `.config/webpack/webpack.config.ts` (Grafana plugin scaffold).
+- **Webpack** — `webpack.config.ts` extends `.config/webpack/webpack.config.ts` (Grafana plugin scaffold) with the ES2015 `target`.
+- **Plugin scaffold** — `.config/` (create-plugin, do not edit; extended by the root config files). Update it as described in [DEVELOPMENT.md](DEVELOPMENT.md#plugin-scaffold).
 
 ## CI
 
@@ -73,6 +74,8 @@ Frontend code must only use `@grafana/*` APIs of the oldest supported Grafana (`
 - Required checks of `main` (ruleset): `test-backend`, `test-frontend`, `verify-release`, `test-e2e`, `validate-plugin` (a job skipped by its `if` counts as passed).
 - semantic-release is pinned in `scripts/semantic-release.sh`, not a devDependency (see [DEVELOPMENT.md](DEVELOPMENT.md#grafana-plugin-validator)).
 - Composite actions in `.github/actions/`: `node-modules` (Node.js + cached `node_modules`) and `e2e-setup`. Workflows have read-only `permissions` by default; grant more per job.
+
+Dependencies held back on purpose (e.g. Go 1.26 for macOS 12, the exact React version, the `overrides`) are listed with their reasons in [DEVELOPMENT.md](DEVELOPMENT.md#dependency-versions); update that list when adding or removing a constraint.
 
 Keep versions in sync across all files that pin them, and update every occurrence together:
 
