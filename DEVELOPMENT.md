@@ -111,7 +111,8 @@ make test-e2e-no-build E2E_GRAFANA_VERSIONS=latest
 
 `scripts/test-e2e.sh` runs all versions in parallel, each in its own docker compose project on its own port
 (3000, 3001, ...), waits until Grafana is ready (`/api/health`), prints the Grafana logs of failed versions and tears
-the containers down again.
+the containers down again. It starts Grafana without the postgres container of `docker-compose.yaml` (only used to
+compare the plugin with the postgres data source while developing).
 In CI every version runs in its own job, using the plugin package signed once by `package-plugin` and Grafana in
 production mode.
 

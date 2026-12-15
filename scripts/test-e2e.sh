@@ -34,7 +34,8 @@ run_version() {
   if [ "$version" = "latest" ]; then
     "${compose[@]}" pull grafana || return 1
   fi
-  "${compose[@]}" up -d grafana || return 1
+  # without its dependencies: postgres is only used to compare the plugin while developing (make start)
+  "${compose[@]}" up -d --no-deps grafana || return 1
   # the port opens before Grafana is ready, the health API answers once its database is
   local attempt
   for attempt in $(seq 60); do
