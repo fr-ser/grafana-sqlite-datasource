@@ -17,8 +17,6 @@ import (
 	"modernc.org/sqlite"
 )
 
-var mockableLongToWide = data.LongToWide
-
 const timeSeriesType = "time series"
 const tableType = "table"
 
@@ -472,7 +470,7 @@ func query(dataQuery backend.DataQuery, config pluginConfig, ctx context.Context
 	// as the QueryType currently only has two options no further "if check" is required
 
 	if frame.TimeSeriesSchema().Type != data.TimeSeriesTypeWide {
-		frame, err = mockableLongToWide(frame, nil)
+		frame, err = data.LongToWide(frame, nil)
 		if err != nil {
 			log.DefaultLogger.Error("Could not convert from long to wide time-series", "err", err)
 			response.Error = err

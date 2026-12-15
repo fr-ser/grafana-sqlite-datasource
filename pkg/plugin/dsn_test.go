@@ -1,7 +1,6 @@
 package plugin
 
 import (
-	"context"
 	"database/sql"
 	"encoding/json"
 	"testing"
@@ -70,7 +69,7 @@ func newTestDataSource(t *testing.T, pathPrefix string, path string, pathOptions
 		"path": path, "pathPrefix": pathPrefix, "pathOptions": pathOptions,
 	})
 	instance, err := NewDataSource(
-		context.Background(), backend.DataSourceInstanceSettings{JSONData: jsonData},
+		t.Context(), backend.DataSourceInstanceSettings{JSONData: jsonData},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -111,11 +110,10 @@ func TestQueriesCannotWriteToTheDatabaseByDefault(t *testing.T) {
 	for _, config := range configs {
 		for _, queryText := range queries {
 			t.Run(config.name+": "+queryText, func(t *testing.T) {
-				dbPath, cleanup := createTmpDB(`CREATE TABLE test(value INTEGER); INSERT INTO test VALUES (1), (2);`)
-				defer cleanup()
+				dbPath := createTmpDB(t, `CREATE TABLE test(value INTEGER); INSERT INTO test VALUES (1), (2);`)
 				ds := newTestDataSource(t, config.pathPrefix, dbPath+config.pathSuffix, config.pathOptions)
 
-				response := query(getDataQuery(queryModel{QueryText: queryText}), ds.pluginConfig, context.Background())
+				response := query(newQuery(tableType, queryText), ds.pluginConfig, t.Context())
 				if response.Error == nil {
 					t.Error("expected an error for a writing query")
 				}
@@ -128,11 +126,10 @@ func TestQueriesCannotWriteToTheDatabaseByDefault(t *testing.T) {
 }
 
 func TestQueriesCanWriteWhenQueryOnlyIsTurnedOffExplicitly(t *testing.T) {
-	dbPath, cleanup := createTmpDB(`CREATE TABLE test(value INTEGER); INSERT INTO test VALUES (1), (2);`)
-	defer cleanup()
+	dbPath := createTmpDB(t, `CREATE TABLE test(value INTEGER); INSERT INTO test VALUES (1), (2);`)
 	ds := newTestDataSource(t, "file:", dbPath, "_pragma=query_only(0)")
 
-	response := query(getDataQuery(queryModel{QueryText: "DELETE FROM test"}), ds.pluginConfig, context.Background())
+	response := query(newQuery(tableType, "DELETE FROM test"), ds.pluginConfig, t.Context())
 	if response.Error != nil {
 		t.Errorf("unexpected error: %s", response.Error)
 	}
@@ -143,11 +140,10 @@ func TestQueriesCanWriteWhenQueryOnlyIsTurnedOffExplicitly(t *testing.T) {
 
 func TestQueriesCanWriteWhenTheQueryOnlyOptionIsDisabled(t *testing.T) {
 	t.Setenv("GF_PLUGIN_UNSAFE_DISABLE_QUERY_ONLY_PATH_OPTION", "true")
-	dbPath, cleanup := createTmpDB(`CREATE TABLE test(value INTEGER); INSERT INTO test VALUES (1), (2);`)
-	defer cleanup()
+	dbPath := createTmpDB(t, `CREATE TABLE test(value INTEGER); INSERT INTO test VALUES (1), (2);`)
 	ds := newTestDataSource(t, "file:", dbPath, "")
 
-	response := query(getDataQuery(queryModel{QueryText: "DELETE FROM test"}), ds.pluginConfig, context.Background())
+	response := query(newQuery(tableType, "DELETE FROM test"), ds.pluginConfig, t.Context())
 	if response.Error != nil {
 		t.Errorf("unexpected error: %s", response.Error)
 	}
@@ -157,17 +153,14 @@ func TestQueriesCanWriteWhenTheQueryOnlyOptionIsDisabled(t *testing.T) {
 }
 
 func TestReadOnlyQueriesWorkForWALDatabases(t *testing.T) {
-	dbPath, cleanup := createTmpDB(
-		`PRAGMA journal_mode=WAL; CREATE TABLE test(value INTEGER); INSERT INTO test VALUES (1), (2);`,
-	)
-	defer cleanup()
+	dbPath := createTmpDB(t, `PRAGMA journal_mode=WAL; CREATE TABLE test(value INTEGER); INSERT INTO test VALUES (1), (2);`)
 
 	for _, pathPrefix := range []string{"file:", ""} {
 		ds := newTestDataSource(t, pathPrefix, dbPath, "")
 		response := query(
-			getDataQuery(queryModel{QueryText: "SELECT count(*) AS count FROM test"}),
+			newQuery(tableType, "SELECT count(*) AS count FROM test"),
 			ds.pluginConfig,
-			context.Background(),
+			t.Context(),
 		)
 		if response.Error != nil {
 			t.Fatalf("unexpected error with prefix %q: %s", pathPrefix, response.Error)
@@ -176,7 +169,7 @@ func TestReadOnlyQueriesWorkForWALDatabases(t *testing.T) {
 			t.Errorf("expected a count of 2 with prefix %q, got %d", pathPrefix, *value)
 		}
 
-		health, _ := ds.CheckHealth(context.Background(), nil)
+		health, _ := ds.CheckHealth(t.Context(), nil)
 		if health.Status != backend.HealthStatusOk {
 			t.Errorf("expected a healthy data source with prefix %q, got: %s", pathPrefix, health.Message)
 		}

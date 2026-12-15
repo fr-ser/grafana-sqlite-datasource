@@ -34,7 +34,17 @@ run_version() {
   if [ "$version" = "latest" ]; then
     "${compose[@]}" pull grafana || return 1
   fi
-  "${compose[@]}" run --rm start-setup || return 1
+  "${compose[@]}" up -d grafana || return 1
+  # the port opens before Grafana is ready, the health API answers once its database is
+  local attempt
+  for attempt in $(seq 60); do
+    curl -sf "http://localhost:$port/api/health" | grep -q '"database": *"ok"' && break
+    if [ "$attempt" -eq 60 ]; then
+      echo "Grafana $version did not get ready" >&2
+      return 1
+    fi
+    sleep 1
+  done
   GRAFANA_URL="http://localhost:$port" npx playwright test --output "test-results/grafana-$version"
 }
 

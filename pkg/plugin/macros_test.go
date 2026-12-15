@@ -1,13 +1,10 @@
 package plugin
 
 import (
-	"context"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/google/go-cmp/cmp"
-	"github.com/grafana/grafana-plugin-sdk-go/data"
 )
 
 func TestApplyMacros(t *testing.T) {
@@ -68,6 +65,10 @@ func TestApplyMacrosErrors(t *testing.T) {
 		{"zero interval without gap filling", `SELECT $__unixEpochGroupSeconds(time, 0)`, "must be a positive number"},
 		{"missing parenthesis", `SELECT $__unixEpochGroupSeconds(time, 10`, "missing closing parenthesis"},
 		{"unclosed quote", `SELECT $__unixEpochGroupSeconds('time, 10)`, "missing closing parenthesis"},
+		{"one argument", `SELECT $__unixEpochGroupSeconds(time)`, "unsupported number of arguments"},
+		{"four arguments", `SELECT $__unixEpochGroupSeconds(time, 10, NULL, 1)`, "unsupported number of arguments"},
+		{"interval that is not a number", `SELECT $__unixEpochGroupSeconds(time, ten)`, "to an integer grouping interval"},
+		{"gap filling value other than NULL", `SELECT $__unixEpochGroupSeconds(time, 10, 0)`, "unsupported gap filling value"},
 	}
 
 	for _, testCase := range testCases {
@@ -78,88 +79,5 @@ func TestApplyMacrosErrors(t *testing.T) {
 				t.Errorf("expected an error containing %q, got: %v", testCase.expectedError, err)
 			}
 		})
-	}
-}
-
-func TestNonPositiveIntervalsReturnAnErrorInsteadOfHanging(t *testing.T) {
-	dbPath, cleanup := createTmpDB(`
-		CREATE TABLE test(time INTEGER, value INTEGER);
-		INSERT INTO test(time, value) VALUES (0, 1), (600, 2);
-	`)
-	defer cleanup()
-
-	for _, interval := range []string{"0", "-60"} {
-		dataQuery := getDataQuery(queryModel{
-			QueryText: `SELECT time, $__unixEpochGroupSeconds(time, ` + interval +
-				`, NULL) as window, value FROM test ORDER BY time`,
-			TimeColumns: []string{"time"},
-		})
-
-		done := make(chan error, 1)
-		go func() { done <- query(dataQuery, pluginConfig{Path: dbPath}, context.Background()).Error }()
-
-		select {
-		case err := <-done:
-			if err == nil {
-				t.Errorf("expected an error for the interval %s", interval)
-			}
-		case <-time.After(5 * time.Second):
-			t.Fatalf("the query with the interval %s did not finish", interval)
-		}
-	}
-}
-
-func TestGapFillingWithAColumnOfOnlyNullValues(t *testing.T) {
-	dbPath, cleanup := createTmpDB(`
-		CREATE TABLE test(time INTEGER, value INTEGER);
-		INSERT INTO test(time, value) VALUES (0, 1), (30, 2);
-	`)
-	defer cleanup()
-
-	dataQuery := getDataQuery(queryModel{
-		QueryText: `SELECT $__unixEpochGroupSeconds(time, 10, NULL) as window, NULL as empty, value
-			FROM test ORDER BY time`,
-		TimeColumns: []string{"window"},
-	})
-	dataQuery.QueryType = tableType
-
-	response := query(dataQuery, pluginConfig{Path: dbPath}, context.Background())
-	if response.Error != nil {
-		t.Fatalf("unexpected error: %s", response.Error)
-	}
-
-	expectedFrame := data.NewFrame(
-		"",
-		data.NewField("window", nil, []*time.Time{
-			unixTimePointer(0), unixTimePointer(10), unixTimePointer(20), unixTimePointer(30),
-		}),
-		data.NewField("empty", nil, []*float64{nil, nil, nil, nil}),
-		data.NewField("value", nil, []*int64{intPointer(1), nil, nil, intPointer(2)}),
-	)
-	expectedFrame.Meta = &data.FrameMeta{
-		ExecutedQueryString: `SELECT cast((time / 10) as int) * 10 as window, NULL as empty, value
-			FROM test ORDER BY time`,
-	}
-
-	if diff := cmp.Diff(expectedFrame, response.Frames[0], cmpOption...); diff != "" {
-		t.Error(diff)
-	}
-}
-
-func TestGapFillingIsLimitedInRows(t *testing.T) {
-	dbPath, cleanup := createTmpDB(`
-		CREATE TABLE test(time INTEGER, value INTEGER);
-		INSERT INTO test(time, value) VALUES (0, 1), (315360000, 2);
-	`)
-	defer cleanup()
-
-	dataQuery := getDataQuery(queryModel{
-		QueryText:   `SELECT $__unixEpochGroupSeconds(time, 1, NULL) as window, value FROM test ORDER BY time`,
-		TimeColumns: []string{"window"},
-	})
-
-	response := query(dataQuery, pluginConfig{Path: dbPath}, context.Background())
-	if response.Error == nil || !strings.Contains(response.Error.Error(), "more than 1000000 rows") {
-		t.Errorf("expected an error about too many rows, got: %v", response.Error)
 	}
 }

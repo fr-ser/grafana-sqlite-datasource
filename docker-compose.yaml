@@ -17,11 +17,6 @@ services:
       - ${GRAFANA_PORT:-3000}:3000
     depends_on:
       - postgres
-  start-setup:
-    image: dadarek/wait-for-dependencies:0.2
-    depends_on:
-      - grafana
-    command: grafana:3000
   postgres:
     # used to compare the sqlite plugin
     image: postgres:12-alpine
