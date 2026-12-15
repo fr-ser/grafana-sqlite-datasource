@@ -15,8 +15,8 @@ var macroStartRegex = regexp.MustCompile(`\$__([_a-zA-Z0-9]+)\(`)
 
 // parseMacroArguments parses the comma separated arguments of a macro, starting right after its
 // opening parenthesis. Commas and parentheses inside nested parentheses or quotes ('...', "...",
-// `...`, [...]) do not end an argument. It returns the arguments and the index right after the
-// closing parenthesis, or ok == false if the parenthesis is not closed.
+// `...`, [...]) do not end an argument. It returns the arguments without surrounding whitespace and the
+// index right after the closing parenthesis, or ok == false if the parenthesis is not closed.
 func parseMacroArguments(query string, start int) (arguments []string, end int, ok bool) {
 	depth := 0
 	argumentStart := start
@@ -38,13 +38,13 @@ func parseMacroArguments(query string, start int) (arguments []string, end int, 
 			depth++
 		case ')':
 			if depth == 0 {
-				arguments = append(arguments, query[argumentStart:i])
+				arguments = append(arguments, strings.TrimSpace(query[argumentStart:i]))
 				return arguments, i + 1, true
 			}
 			depth--
 		case ',':
 			if depth == 0 {
-				arguments = append(arguments, query[argumentStart:i])
+				arguments = append(arguments, strings.TrimSpace(query[argumentStart:i]))
 				argumentStart = i + 1
 			}
 		}
@@ -103,7 +103,7 @@ func unixEpochGroupSeconds(queryConfig *queryConfigStruct, arguments []string) (
 		)
 	}
 	var err error
-	queryConfig.FillInterval, err = strconv.Atoi(strings.TrimSpace(arguments[1]))
+	queryConfig.FillInterval, err = strconv.Atoi(arguments[1])
 	if err != nil {
 		log.DefaultLogger.Error(
 			"Could not convert grouping interval to an integer",
@@ -125,7 +125,7 @@ func unixEpochGroupSeconds(queryConfig *queryConfigStruct, arguments []string) (
 
 	// the gap filling value
 	if len(arguments) == 3 {
-		if strings.ToLower(strings.TrimSpace(arguments[2])) != "null" {
+		if strings.ToLower(arguments[2]) != "null" {
 			return "", fmt.Errorf("unsupported gap filling value of: `%s`", arguments[2])
 		}
 		queryConfig.ShouldFillValues = true
@@ -133,7 +133,7 @@ func unixEpochGroupSeconds(queryConfig *queryConfigStruct, arguments []string) (
 
 	return fmt.Sprintf(
 		"cast((%s / %d) as int) * %d",
-		strings.TrimSpace(arguments[0]),
+		arguments[0],
 		queryConfig.FillInterval,
 		queryConfig.FillInterval,
 	), nil

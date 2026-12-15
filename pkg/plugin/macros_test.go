@@ -67,8 +67,8 @@ func TestApplyMacrosErrors(t *testing.T) {
 		{"unclosed quote", `SELECT $__unixEpochGroupSeconds('time, 10)`, "missing closing parenthesis"},
 		{"one argument", `SELECT $__unixEpochGroupSeconds(time)`, "unsupported number of arguments"},
 		{"four arguments", `SELECT $__unixEpochGroupSeconds(time, 10, NULL, 1)`, "unsupported number of arguments"},
-		{"interval that is not a number", `SELECT $__unixEpochGroupSeconds(time, ten)`, "to an integer grouping interval"},
-		{"gap filling value other than NULL", `SELECT $__unixEpochGroupSeconds(time, 10, 0)`, "unsupported gap filling value"},
+		{"interval that is not a number", `SELECT $__unixEpochGroupSeconds(time, ten)`, "could not convert 'ten' to an integer"},
+		{"gap filling value other than NULL", `SELECT $__unixEpochGroupSeconds(time, 10, 0)`, "unsupported gap filling value of: `0`"},
 	}
 
 	for _, testCase := range testCases {
