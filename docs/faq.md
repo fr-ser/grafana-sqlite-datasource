@@ -134,32 +134,13 @@ datasources:
       path: /app/data.db
 ```
 
-## Which Raspberry Pi models / ARM devices are supported
+## Does the plugin run on my Raspberry Pi
 
-The plugin is released with two Linux ARM builds:
+Yes, on all models. Grafana installs the matching build of the plugin automatically, for 64-bit as
+well as 32-bit operating systems. A separate ARMv7 download is not needed (and not released
+anymore), the 32-bit build runs on every Raspberry Pi.
 
-- **64-bit ARM** (`linux_arm64`): for a 64-bit operating system, e.g. on a Raspberry Pi 3, 4, 5,
-  Zero 2 W or 2 Mod. B v1.2 (all ARMv8).
-- **32-bit ARM** (`linux_arm`): built for **ARMv6**. This runs on the Raspberry Pi Zero, Zero W and
-  1 models (ARMv6), and also on every newer model with a 32-bit operating system, as ARMv7 and ARMv8
-  processors can run ARMv6 code.
+On a Raspberry Pi Zero or 1, use version 3.8.1 or newer: the versions 3.6.0 to 3.8.0 do not start
+on these models.
 
-Grafana picks the build that matches its own architecture, so the Grafana CLI installation works on
-all these devices.
-
-There is no separate **ARMv7** build anymore (removed in v3.0.0): the ARMv6 build covers ARMv7
-devices like the Raspberry Pi 2 Mod. B (v1.1) as well. If the ARMv6 build does not work on your
-device, please open an issue.
-
-### Version history of the ARM builds
-
-- v0.2.3: the 32-bit ARM build was ARMv7, ARMv6 (Raspberry Pi Zero) was released as a separate
-  distribution on GitHub only.
-- v2.0.0: the 32-bit ARM build became ARMv6, ARMv7 (for the Raspberry Pi 2 Mod. B) was still
-  released as a separate distribution requiring a manual installation.
-- v3.0.0: the separate ARMv7 distribution was dropped.
-- v3.6.0 to v3.8.0: the 32-bit ARM build was **ARMv7** (the Go default for cross compiling), so
-  these versions do not run on ARMv6 devices like the Raspberry Pi Zero and 1. The plugin fails to
-  start there, typically with an error about a `GOARM=7` binary in the Grafana logs.
-- v3.8.1 and later: the 32-bit ARM build is ARMv6 again. Upgrade to this version (or newer) if
-  you are affected by the issue above.
+If the plugin does not start on your device, please open an issue.

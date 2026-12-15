@@ -185,7 +185,7 @@ This is a list of common questions or problems. For the answers and more details
 
 - [I have a "file not found" error for my database](https://github.com/fr-ser/grafana-sqlite-datasource/blob/main/docs/faq.md#i-have-a-file-not-found-error-for-my-database)
 - [I have a "permission denied" error for my database](https://github.com/fr-ser/grafana-sqlite-datasource/blob/main/docs/faq.md#i-have-a-permission-denied-error-for-my-database)
-- [Which Raspberry Pi models / ARM devices are supported](https://github.com/fr-ser/grafana-sqlite-datasource/blob/main/docs/faq.md#which-raspberry-pi-models--arm-devices-are-supported)
+- [Does the plugin run on my Raspberry Pi](https://github.com/fr-ser/grafana-sqlite-datasource/blob/main/docs/faq.md#does-the-plugin-run-on-my-raspberry-pi)
 - ...
 
 ## Query examples
