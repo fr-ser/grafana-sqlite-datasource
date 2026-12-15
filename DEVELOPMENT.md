@@ -52,7 +52,8 @@ plugin code must only use APIs that already exist in the oldest supported Grafan
 This is guarded by two checks:
 
 - `npm run typecheck:min-grafana` (part of `make test-frontend`) type checks `src/` against the
-  Grafana 7.2.0 packages and React 16 types installed into `compat/grafana-7.2` (not bundled, no lockfile).
+  Grafana 7.2.0 packages and React 16 types installed into `compat/grafana-7.2` (not bundled, no lockfile, cached
+  in CI by the hash of its `package.json`).
   If it fails, use an older API or feature-detect the newer one, e.g.
   `const NewThing = (ui as any).NewThing; return NewThing ? <NewThing /> : <Fallback />;`
 - The [end-to-end tests](#end-to-end-tests-with-playwright) run against the Grafana versions in
@@ -110,7 +111,9 @@ make test-e2e-no-build E2E_GRAFANA_VERSIONS=latest
 ```
 
 `scripts/test-e2e.sh` runs all versions in parallel, each in its own docker compose project on its own port
-(3000, 3001, ...), prints the Grafana logs of failed versions and tears the containers down again.
+(3000, 3001, ...), waits until Grafana is ready (`/api/health`), prints the Grafana logs of failed versions and tears
+the containers down again. It starts Grafana without the postgres container of `docker-compose.yaml` (only used to
+compare the plugin with the postgres data source while developing).
 In CI every version runs in its own job, using the plugin package signed once by `package-plugin` and Grafana in
 production mode.
 
@@ -128,11 +131,14 @@ GRAFANA_URL=http://localhost:3001 npm run e2e   # another Grafana instance
 Tips:
 
 - Selectors differ between Grafana versions. Keep the selectors of all versions in `E2E_GRAFANA_VERSIONS`,
-  e.g. with CSS selector lists or Playwright's `.or()`.
-- Screenshots of failed tests are written to `test-results/`; in CI a failed retry also records a trace
-  (`npx playwright show-trace <trace.zip>`). CI uploads `test-results/` of failed versions as the
-  `playwright-test-results-grafana-<version>` artifact.
-- `VERBOSE_TEST_OUTPUT=1` prints the page HTML when a test fails (see `logHTMLOnFailure` in `e2e/helpers.ts`).
+  e.g. with CSS selector lists or Playwright's `.or()` (`panel()` in `e2e/helpers.ts` finds a dashboard panel).
+- Assert the data the plugin returns (texts of the panels, legends and tables), not only that a page or panel
+  rendered: a panel shows its header without data as well.
+- Skip a test only for a Grafana feature that is missing, with `test.skip(condition, reason)` (e.g. legacy and
+  unified alerting in `e2e/alerting.test.ts`), never with an early `return`: a skipped test shows up in the report.
+- Screenshots and the page snapshot (`error-context.md`) of failed tests are written to `test-results/`; in CI a
+  failed retry also records a trace (`npx playwright show-trace <trace.zip>`). CI uploads `test-results/` of failed
+  versions as the `playwright-test-results-grafana-<version>` artifact.
 
 ## Dependency versions
 

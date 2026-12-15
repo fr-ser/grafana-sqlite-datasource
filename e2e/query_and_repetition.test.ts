@@ -1,71 +1,65 @@
-import { expect, test } from '@playwright/test';
-import { GRAFANA_URL, login, logHTMLOnFailure } from './helpers';
+import { expect, Page, test } from '@playwright/test';
+import { login, panel } from './helpers';
+
+const dashboardUrl = '/d/jng4Dei7k/query-variables-and-repetition';
+
+/** The stat panels repeated for the selected cities (titled "$cities" before Grafana 12, then by the city) */
+function cityPanels(page: Page) {
+  return panel(page, '$cities').or(
+    page.locator(
+      `section[data-testid^="data-testid Panel header "]:not([data-testid$="Time Series With Query Variable"])`
+    )
+  );
+}
 
 test.describe('query variables and repetition', () => {
   test.beforeEach(async ({ page }) => {
-    await login(page);
-    await page.goto(`${GRAFANA_URL}/d/jng4Dei7k/query-variables-and-repetition`);
-    // v7/v8 show a breadcrumb <a> link; v12 uses a <span data-testid="...breadcrumb">
-    await page
-      .locator(
-        `xpath=(//a[text()[contains(., "Query Variables and Repetition")]])` +
-          `|(//*[@data-testid='data-testid Query Variables and Repetition breadcrumb'])`
-      )
-      .waitFor({ timeout: 5_000 });
+    await login(page.request);
   });
 
-  test('shows a panel per variable', async ({ page }) => {
-    const v7_3_panel_aria_label = `//div[contains(@aria-label, 'container title $cities')]`;
-    const v8_1_panel_aria_label = `//section[contains(@aria-label, '$cities panel')]`;
-    // v12: panels use data-testid="data-testid Panel header {city}" sections
-    const v12_panel_data_testid = `//section[contains(@data-testid, 'data-testid Panel header ') and not(contains(@data-testid, 'Time Series With Query Variable'))]`;
+  test('shows a panel and a series per selected city', async ({ page }) => {
+    await page.goto(dashboardUrl);
 
-    const panelXpath = `xpath=(${v7_3_panel_aria_label} | ${v8_1_panel_aria_label} | ${v12_panel_data_testid})`;
-    // repeated panels are rendered one after another (v13 in particular), so wait until all three exist
-    await expect(page.locator(panelXpath)).toHaveCount(3, { timeout: 5_000 });
-
-    // Open the Cities variable dropdown (selector differs between versions)
-    // first() targets the container div, not the inner input which shares the data-testid prefix on v12
-    await page
-      .locator(
-        `xpath=(//div[contains(@class, 'submenu-item gf-form-inline')]//label[text()[contains(., "Cities")]]/..)` +
-          `|(//*[contains(@data-testid, 'Variable Value DropDown value link text')])`
-      )
-      .first()
-      .click();
-    // Select London
-    await page
-      .locator(
-        `xpath=(//div[contains(@class, 'submenu-item gf-form-inline')]//span[text()[contains(., "London")]])` +
-          `|(//*[contains(@data-testid, 'Variable Value DropDown option text London')])`
-      )
-      .click();
-    // Click refresh — first() targets the run button; force bypasses any overlay still closing
-    await page
-      .locator(
-        `xpath=(//div[contains(@class, 'refresh-picker')]//button)` +
-          `|(//*[@data-testid='data-testid RefreshPicker run button'])`
-      )
-      .first()
-      .click({ force: true });
-
-    await logHTMLOnFailure(page);
-  });
-
-  test('shows annotations', async ({ page }) => {
-    // v7/v8 used Flot-based graphs with DOM annotation markers.
-    // v12 uses canvas (uPlot), where annotations are painted on the canvas and
-    // not accessible via DOM hover — skip this assertion when Flot is absent.
-    const annotationMarkers = page.locator(`div.graph-panel__chart div.events_line.flot-temp-elem div`);
-    const count = await annotationMarkers.count();
-    if (count === 0) {
-      return;
+    // the title and the query result ('$cities' with the scoped variable) of each repeated panel is the city
+    await expect
+      .poll(async () => (await cityPanels(page).allInnerTexts()).sort())
+      .toEqual(['London\nLondon', 'New York\nNew York', 'Washington\nWashington']);
+    // the time series query with ${cities:singlequote} returns a series per city
+    for (const city of ['London', 'New York', 'Washington']) {
+      await expect(page.getByText(`temperature ${city}`)).toBeVisible();
     }
 
-    await annotationMarkers.first().hover({ force: true });
-    // the open popup has drop-after-open; last() skips the marker element which shares the class
-    await page.locator(`div.drop-popover--annotation`).last().waitFor();
+    // the options of the variable are the result of its query
+    await page
+      .locator(
+        `[aria-label*="Variable Value DropDown value link text"], [data-testid*="Variable Value DropDown value link text"]`
+      )
+      .first()
+      .click();
+    // v12 and later list "Selected (n)" as an additional option
+    await expect(
+      page.locator(
+        `[aria-label*="Variable Value DropDown option text"], [data-testid*="Variable Value DropDown option text"]`
+      )
+    ).toContainText(['London', 'New York', 'Washington']);
+  });
 
-    await logHTMLOnFailure(page);
+  test('only queries the selected cities', async ({ page }) => {
+    await page.goto(`${dashboardUrl}?var-cities=London&var-cities=Washington`);
+
+    await expect(cityPanels(page)).toHaveCount(2);
+    await expect(page.getByText('temperature London')).toBeVisible();
+    await expect(page.getByText('temperature Washington')).toBeVisible();
+    await expect(page.getByText('temperature New York')).toHaveCount(0);
+  });
+
+  test('shows the annotations of the annotation query', async ({ page }) => {
+    await page.goto(dashboardUrl);
+
+    // Grafana 12 and later / Grafana 7 and 8 (Flot graph)
+    const markers = page.locator(`[data-testid="data-testid annotation-marker"], .events_line > div`);
+    await expect(markers).toHaveCount(3);
+    await markers.first().hover({ force: true });
+    await expect(page.getByText('annotation London')).toBeVisible();
   });
 });

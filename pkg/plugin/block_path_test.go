@@ -3,7 +3,6 @@ package plugin
 import (
 	"errors"
 	"net/url"
-	"os"
 	"testing"
 )
 
@@ -139,21 +138,7 @@ func TestIsPathBlocked(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			// Set environment variable
-			originalValue := os.Getenv("GF_PLUGIN_BLOCK_LIST")
-			defer func() {
-				if originalValue == "" {
-					_ = os.Unsetenv("GF_PLUGIN_BLOCK_LIST")
-				} else {
-					_ = os.Setenv("GF_PLUGIN_BLOCK_LIST", originalValue)
-				}
-			}()
-
-			if tt.blockList == "" {
-				_ = os.Unsetenv("GF_PLUGIN_BLOCK_LIST")
-			} else {
-				_ = os.Setenv("GF_PLUGIN_BLOCK_LIST", tt.blockList)
-			}
+			t.Setenv("GF_PLUGIN_BLOCK_LIST", tt.blockList)
 
 			result, err := IsPathBlocked(tt.path)
 
@@ -183,52 +168,23 @@ func TestIsPathBlocked_MalformedEncodingWithDefaultBlocklistsDisabled(t *testing
 	}
 }
 
-func TestIsPathBlocked_DisableSecurityBlocklistEnv(t *testing.T) {
-	// Save and restore the original env var
-	originalValue := os.Getenv("GF_PLUGIN_UNSAFE_DISABLE_SECURITY_BLOCKLIST")
-	defer func() {
-		if originalValue == "" {
-			_ = os.Unsetenv("GF_PLUGIN_UNSAFE_DISABLE_SECURITY_BLOCKLIST")
-		} else {
-			_ = os.Setenv("GF_PLUGIN_UNSAFE_DISABLE_SECURITY_BLOCKLIST", originalValue)
-		}
-	}()
-
-	blocked, err := IsPathBlocked(defaultSecurityBlockList[0])
-	if err != nil || !blocked {
-		t.Errorf("Expected IsPathBlocked to return true when GF_PLUGIN_UNSAFE_DISABLE_SECURITY_BLOCKLIST is unset, but got false")
+func TestIsPathBlocked_DisableDefaultBlocklists(t *testing.T) {
+	testCases := []struct{ env, blockedPath string }{
+		{"GF_PLUGIN_UNSAFE_DISABLE_SECURITY_BLOCKLIST", defaultSecurityBlockList[0]},
+		{"GF_PLUGIN_UNSAFE_DISABLE_GRAFANA_INTERNAL_BLOCKLIST", defaultGrafanaInternalBlockList[0]},
 	}
 
-	_ = os.Setenv("GF_PLUGIN_UNSAFE_DISABLE_SECURITY_BLOCKLIST", "true")
+	for _, testCase := range testCases {
+		t.Run(testCase.env, func(t *testing.T) {
+			t.Setenv(testCase.env, "")
+			if blocked, err := IsPathBlocked(testCase.blockedPath); err != nil || !blocked {
+				t.Errorf("expected %q to be blocked by default, got blocked=%v, error=%v", testCase.blockedPath, blocked, err)
+			}
 
-	// Should NOT be blocked when env var is set
-	blocked, err = IsPathBlocked(defaultSecurityBlockList[0])
-	if err != nil || blocked {
-		t.Errorf("Expected IsPathBlocked to return false when GF_PLUGIN_UNSAFE_DISABLE_SECURITY_BLOCKLIST is 'true', but got true")
-	}
-}
-
-func TestIsPathBlocked_DisableGrafanaBlocklistEnv(t *testing.T) {
-	// Save and restore the original env var
-	originalValue := os.Getenv("GF_PLUGIN_UNSAFE_DISABLE_GRAFANA_INTERNAL_BLOCKLIST")
-	defer func() {
-		if originalValue == "" {
-			_ = os.Unsetenv("GF_PLUGIN_UNSAFE_DISABLE_GRAFANA_INTERNAL_BLOCKLIST")
-		} else {
-			_ = os.Setenv("GF_PLUGIN_UNSAFE_DISABLE_GRAFANA_INTERNAL_BLOCKLIST", originalValue)
-		}
-	}()
-
-	blocked, err := IsPathBlocked(defaultGrafanaInternalBlockList[0])
-	if err != nil || !blocked {
-		t.Errorf("Expected IsPathBlocked to return true when GF_PLUGIN_UNSAFE_DISABLE_GRAFANA_INTERNAL_BLOCKLIST is unset, but got false")
-	}
-
-	_ = os.Setenv("GF_PLUGIN_UNSAFE_DISABLE_GRAFANA_INTERNAL_BLOCKLIST", "true")
-
-	// Should NOT be blocked when env var is set
-	blocked, err = IsPathBlocked(defaultGrafanaInternalBlockList[0])
-	if err != nil || blocked {
-		t.Errorf("Expected IsPathBlocked to return false when GF_PLUGIN_UNSAFE_DISABLE_GRAFANA_INTERNAL_BLOCKLIST is 'true', but got true")
+			t.Setenv(testCase.env, "true")
+			if blocked, err := IsPathBlocked(testCase.blockedPath); err != nil || blocked {
+				t.Errorf("expected %q not to be blocked with %s=true, got blocked=%v, error=%v", testCase.blockedPath, testCase.env, blocked, err)
+			}
+		})
 	}
 }

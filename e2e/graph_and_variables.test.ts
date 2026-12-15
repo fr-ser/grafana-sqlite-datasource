@@ -1,31 +1,17 @@
-import { test } from '@playwright/test';
-import { GRAFANA_URL, login, logHTMLOnFailure } from './helpers';
+import { expect, test } from '@playwright/test';
+import { login, panel } from './helpers';
 
 test.describe('graph and variables', () => {
   test.beforeEach(async ({ page }) => {
-    await login(page);
-    await page.goto(`${GRAFANA_URL}/d/U6rjzWDMz/sine-wave-example`);
-    // v7/v8 show a breadcrumb link; v12 shows only panel headers — wait for either (v8.5 shows both)
-    await page
-      .locator(
-        `xpath=(//a[text()[contains(., "Sine Wave Example")]])` +
-          `|(//*[contains(@data-testid, 'Panel header Sine Wave With Variable')])`
-      )
-      .first()
-      .waitFor({ timeout: 5_000 });
+    await login(page.request);
   });
 
-  test('shows the aggregate sine wave values', async ({ page }) => {
-    // v7/v8 render a Flot graph with clickable legend links; v12 uses canvas (uPlot)
-    // so legend items are not <a> elements — fall back to checking the panel header.
-    await page
-      .locator(
-        `xpath=(//div[contains(@aria-label, 'Sine Wave With Variable')]//a[text()[contains(., "avg(value)")]])` +
-          `|(//*[contains(@data-testid, 'Panel header Sine Wave With Variable')])`
-      )
-      .first()
-      .waitFor({ timeout: 5_000 });
+  test('shows the sine wave aggregated with the interval variable', async ({ page }) => {
+    await page.goto('/d/U6rjzWDMz/sine-wave-example');
 
-    await logHTMLOnFailure(page);
+    // the legend shows the series of the query ($__unixEpochGroupSeconds with the textbox variable $intervalS)
+    await expect(panel(page, 'Sine Wave With Variable').getByText('avg(value)')).toBeVisible();
+    // the maximum of the sine wave, formatted as "1.00" or "1.000" depending on the version
+    await expect(panel(page, 'Aggregations').getByText(/^1\.0+$/)).toBeVisible();
   });
 });

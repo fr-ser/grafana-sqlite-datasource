@@ -182,8 +182,6 @@ jobs:
       - name: update Grafana config to production values
         run: make e2e-production-mode
       - name: Run E2E Tests
-        env:
-          VERBOSE_TEST_OUTPUT: 1
         run: make test-e2e-no-build E2E_GRAFANA_VERSIONS=${{ matrix.grafana }}
   create-release:
     runs-on: ubuntu-latest
