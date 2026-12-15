@@ -17,7 +17,9 @@ cd "$(dirname "$0")/.."
 image=${PLUGIN_VALIDATOR_IMAGE:-grafana/plugin-validator-cli}
 plugin_id=$(jq -r .id src/plugin.json)
 
-work_dir=$(mktemp -d)
+# inside the repository (git-ignored), as Docker runtimes like Colima or Lima only share the home directory
+# with the containers, not the temporary directory of macOS (/var/folders)
+work_dir=$(mktemp -d "$PWD/.validate-plugin.XXXXXX")
 trap 'rm -rf "$work_dir"' EXIT
 mkdir "$work_dir/archive" "$work_dir/source"
 
@@ -41,7 +43,8 @@ git ls-files -z --cached --others --exclude-standard |
   done |
   tar --null -T - -cf - | tar -xf - -C "$work_dir/source"
 
-docker run --rm --pull=always \
+# the image is only published for amd64 (emulated on ARM machines, e.g. Apple Silicon)
+docker run --rm --pull=always --platform linux/amd64 \
   -v "$(cd "$(dirname "$archive")" && pwd)/$(basename "$archive"):/archive.zip:ro" \
   -v "$work_dir/source:/source_code:ro" \
   "$image" -sourceCodeUri file:///source_code /archive.zip
