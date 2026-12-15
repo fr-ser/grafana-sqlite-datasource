@@ -42,6 +42,14 @@ jobs:
         uses: ./.github/actions/node-modules
         with:
           save-cache: 'true'
+      # the packages of the oldest supported Grafana version for `npm run typecheck:min-grafana` (part of
+      # `make test-frontend`): about 55 MB in the cache instead of an install of about 20 seconds in every run.
+      # They are installed without a lockfile, so the cache also keeps their versions until package.json changes.
+      - name: Cache the packages of the oldest supported Grafana version
+        uses: actions/cache@v6
+        with:
+          path: compat/grafana-7.2/node_modules
+          key: compat-grafana-7.2-${{ runner.os }}-${{ hashFiles('compat/grafana-7.2/package.json') }}
       - name: test frontend
         run: make test-frontend
       - name: Build frontend

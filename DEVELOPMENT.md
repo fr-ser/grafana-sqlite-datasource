@@ -52,7 +52,8 @@ plugin code must only use APIs that already exist in the oldest supported Grafan
 This is guarded by two checks:
 
 - `npm run typecheck:min-grafana` (part of `make test-frontend`) type checks `src/` against the
-  Grafana 7.2.0 packages and React 16 types installed into `compat/grafana-7.2` (not bundled, no lockfile).
+  Grafana 7.2.0 packages and React 16 types installed into `compat/grafana-7.2` (not bundled, no lockfile, cached
+  in CI by the hash of its `package.json`).
   If it fails, use an older API or feature-detect the newer one, e.g.
   `const NewThing = (ui as any).NewThing; return NewThing ? <NewThing /> : <Fallback />;`
 - The [end-to-end tests](#end-to-end-tests-with-playwright) run against the Grafana versions in
