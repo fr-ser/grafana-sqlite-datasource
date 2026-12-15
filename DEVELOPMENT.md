@@ -12,10 +12,13 @@ get an overview of the available commands.
 
 ### Requirements
 
-- nodejs
-- go
-- docker and docker compose
-- make
+- nodejs and go (versions in `.tool-versions`)
+- docker and docker compose (v2, the `docker compose` command)
+- make, bash, curl, jq and zip
+- `$(go env GOPATH)/bin` in the `PATH`, for the tools of `make install` (mage, gotestsum, golangci-lint)
+
+Development works on Linux and macOS (Intel and Apple Silicon). On Windows, use WSL2 and clone the repository
+into the Linux file system (e.g. `~/`, not `/mnt/c/`), which is much faster for npm, jest and the docker bind mounts.
 
 ### (First Time) Installation
 
@@ -97,6 +100,8 @@ Install the browser once (after `make install`):
 
 ```sh
 npx playwright install chromium
+# on Linux (incl. WSL) also with the system libraries the browser needs (uses sudo)
+npx playwright install --with-deps chromium
 ```
 
 Run the tests:

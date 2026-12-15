@@ -15,7 +15,8 @@ os_name := darwin
 os_suffix :=
 endif
 
-ifeq ($(UNAME_ARC), arm64)
+# macOS reports arm64, Linux (e.g. WSL on Windows on ARM or a container on Apple Silicon) aarch64
+ifneq ($(filter arm64 aarch64,$(UNAME_ARC)),)
 arc_name := arm64
 endif
 

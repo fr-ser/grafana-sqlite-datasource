@@ -38,6 +38,9 @@ e2e-results/
 .serena
 
 
+# working directory of scripts/validate-plugin.sh
+.validate-plugin.*/
+
 # Playwright
 test-results/
 playwright-report/

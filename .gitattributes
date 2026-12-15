@@ -1,1 +1,3 @@
+# LF line endings in every checkout (also with core.autocrlf of Git for Windows), as the scripts run in bash
+* text=auto eol=lf
 *.db binary

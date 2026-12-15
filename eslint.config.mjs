@@ -29,6 +29,7 @@ export default defineConfig([
       '**/.serena',
       '**/test-results/',
       '**/playwright-report/',
+      '**/.validate-plugin.*/',
     ],
   },
   ...baseConfig,
