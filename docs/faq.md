@@ -133,3 +133,14 @@ datasources:
     jsonData:
       path: /app/data.db
 ```
+
+## Does the plugin run on my Raspberry Pi
+
+Yes, on all models. Grafana installs the matching build of the plugin automatically, for 64-bit as
+well as 32-bit operating systems. A separate ARMv7 download is not needed (and not released
+anymore), the 32-bit build runs on every Raspberry Pi.
+
+On a Raspberry Pi Zero or 1, use version 3.8.1 or newer: the versions 3.6.0 to 3.8.0 do not start
+on these models.
+
+If the plugin does not start on your device, please open an issue.
