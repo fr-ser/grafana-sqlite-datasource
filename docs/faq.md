@@ -93,6 +93,35 @@ immutable=1
 For more background see the official SQLite documentation on
 [read-only WAL databases](https://www.sqlite.org/wal.html#read_only_databases).
 
+## I get a "database is locked" (SQLITE_BUSY) error
+
+If another process writes to the database while Grafana reads it, panels can fail at random with
+`database is locked (5) (SQLITE_BUSY)`. This happens more often with many panels or viewers.
+
+By default SQLite does not wait for a lock: a query that hits a lock held by the writer fails
+right away. Set a busy timeout (in milliseconds) in the **Path Options** of the data source, so that
+queries wait for the lock to be released:
+
+```txt
+_pragma=busy_timeout(1000)
+```
+
+Separate it from other path options with `&`. The plugin still adds `_pragma=query_only(1)` and
+opens the database read-only, unless the path options turn `query_only` off.
+
+Prepending `PRAGMA busy_timeout = 1000;` to each query works as well, but the path option applies
+to all queries of the data source.
+
+If the error persists:
+
+- Use a longer timeout if the writer holds its lock longer (e.g. large transactions).
+- Use [WAL mode](https://www.sqlite.org/wal.html) for the database
+  (`sqlite3 /path/to/your.db "PRAGMA journal_mode=WAL;"`): readers and the writer then do not block
+  each other. Keep the writing process's connection open rather than reconnecting for every write:
+  when the last connection to the database closes, SQLite checkpoints the WAL, which briefly locks
+  out readers. WAL mode needs a directory that Grafana can write to
+  ([see above](#i-want-to-open-a-read-only-database-and-get-errors)).
+
 ## The legend of my time series appears twice / is doubled
 
 Sometimes (especially when displaying multiple lines in a time series chart) the legend (the information below the chart) can show the name of the column twice.
