@@ -67,7 +67,9 @@ its minifier in `webpack.config.ts`), so it does not contain newer syntax than t
 support.
 
 When raising the minimum Grafana version, update `grafanaDependency`, the `compat/` package versions and
-`E2E_GRAFANA_VERSIONS` together.
+`E2E_GRAFANA_VERSIONS` together. Users of older Grafana versions usually keep getting the last compatible release, but
+not in Grafana 10.2 to 11.x: read
+[Raising the minimum Grafana version](docs/adr/0001-raising-the-minimum-grafana-version.md) first.
 
 ### Grafana plugin validator
 
